@@ -2,7 +2,7 @@
 
 Estúdio de live do Muninn: pôquer, jogo, react e vibe code,
 transmitindo para a **Kick**, com cortes verticais automáticos para
-**Instagram** (@becker.files) e **TikTok**.
+**Instagram** (@becker.files).
 
 Programa desktop em **Rust + Tauri** (notebook fraco: Rust ocupa bem
 menos memória). A interface é a aprovada cena por cena na versão web,
@@ -16,7 +16,7 @@ agora dentro do programa — não é mais esqueleto vazio.
 
 - **Cenas:** Início (verificação → vai sozinho para a Câmera),
   Câmera, Jogo, Pôquer (2/4/6/8 mesas, foco ação > mouse), React
-  (link YouTube/Vimeo ou captura de aba), Vibe Code, TikTok e
+  (link YouTube/Vimeo ou captura de aba), Vibe Code e
   Instagram (vertical 9:16 respeitando a zona morta), Pausa, Fim
   (60s e resumo pós-live).
 - **Dock laranja** estilo Apple; painéis em tela cheia (Mixer,
@@ -24,11 +24,36 @@ agora dentro do programa — não é mais esqueleto vazio.
 - **Chat da Kick** à direita (maior), comandos automáticos
   `!instagram !pix !horario !uptime !comandos` com cooldown de 10s,
   curadoria para a Muninn real e modo Sem mic/Pausa ("Muninn assumiu").
-- **Mixer:** microfone, react/vídeo, jogo, pôquer e saída da live.
+- **Mixer:** microfone, react/vídeo, jogo, pôquer e saída da live,
+  com **medidores de nível em tempo real** em cada canal e aviso
+  **ESTOUROU** quando o pico passa do limite. Ícone do microfone
+  distinto: aberto quando desmutado, riscado quando mudo (dock,
+  palco e mixer, sempre sincronizados).
+- **Overlay igual ao da versão web:** tema Fogo salvo
+  (#ff6d00/#ff1744), faixa de topo com avatar da Muninn + AO VIVO +
+  título da cena, molduras nas cores do tema, webcam 480×270 com
+  @ do Instagram pequenininho embaixo dentro dela e etiqueta do
+  canal, meta compacta, chat no palco, Muninn gigante no
+  Início/Fim. Ajustes do overlay (temas, cores, textos, camadas,
+  perfis) escondidos em Ajustes — sem aba Overlay na dock.
+- **Nome do jogo** editável no título da cena Jogo: aparece no
+  overlay, vai para a live e fica salvo.
+- **Transmissão nativa para a Kick, sem OBS:** o programa compõe só
+  o palco (com overlay, sem dock/painéis/chat privado), mistura o
+  áudio do mixer e codifica H.264 CBR dentro dos limites da Kick
+  (1.000–8.000 kbps, keyframe de 2s, até 1080p60, áudio estéreo
+  48 kHz) para o servidor RTMPS oficial. A chave fica **no cofre
+  do Windows** (Ajustes → Transmissão), nunca em arquivo comum, no
+  chat ou no repositório. O motor de transmissão (FFmpeg) é
+  baixado pelo botão nos Ajustes, só quando você apertar. Entrar
+  ao vivo pelo Início liga a transmissão; Encerrar live/Fim
+  desliga. Sem chave ou sem motor, o programa entra em **modo
+  teste, fora do ar** e o selo diz isso — nunca finge transmitir.
+  Título e categoria continuam definidos no painel da Kick.
 - **Comunidade:** quem mais fica/doou/falou, novos, sumidos, MVP,
   sorteio gratuito, banidos, histórico de lives, meta de seguidores
   do Instagram (nasce desligada) e alertas em faixa no topo
-  (seguidor, inscrição, doação, raid; rosa/presente no TikTok).
+  (seguidor, inscrição, doação, raid).
 - **Cortes:** gravação vertical 1080×1920 no quadro, marcador na
   tecla **C**, cortes prontos na aba, guias de zona morta.
 - **Doações Pix:** chave, copia e cola gerado, registro manual,
@@ -36,8 +61,11 @@ agora dentro do programa — não é mais esqueleto vazio.
 
 ## O que ainda NÃO funciona de verdade (fase nativa)
 
-- Transmissão RTMP para a Kick (chave vai para o cofre do Windows,
-  nunca pedida no chat) e chat real da Kick conectado.
+- Chat real da Kick conectado. A transmissão nativa está
+  implementada, mas ainda precisa do teste real no PC: guardar a
+  chave, baixar o motor, entrar ao vivo e confirmar na Kick.
+  Vídeo do React por link (iframe) não entra na composição: para
+  transmitir o React, use **Capturar aba** (o aviso aparece na cena).
 - Captura nativa das janelas do cliente de pôquer (mesas reais,
   mouse sobre a mesa, mesa pedindo ação) — hoje câmera/tela vêm do
   WebView2 e as mesas são exemplo até capturar a tela.
@@ -63,11 +91,12 @@ crates/muninn-core/        regras testáveis sem janela:
 ├── config.rs              preferências (meta desligada, máx. 8 mesas)
 ├── chat_kick.rs           comandos (cooldown 10s) + curadoria
 ├── mesas.rs               foco: ação > mouse > primeira
-├── cortes.rs              9:16, zona morta Instagram/TikTok, timelapse
+├── cortes.rs              9:16, zona morta Instagram, timelapse
 ├── mixer.rs               canais e ganhos
-├── alertas.rs             eventos Kick/TikTok, liga/desliga
+├── alertas.rs             eventos Kick, liga/desliga
 ├── comunidade.rs          rankings, banidos, histórico, retenção
 ├── doacoes.rs             Pix copia e cola (EMV/CRC16), ranking
+├── transmissao.rs         limites da Kick, args do codificador, cofre
 └── verificacao.rs         checagem do Início
 ```
 

@@ -1,7 +1,7 @@
 //! Muninn Live — núcleo (regras e lógica, sem janela).
 //!
-//! Foco de transmissão e chat: **só Kick**. Instagram e TikTok entram
-//! como cenas de corte vertical (9:16), não como destino de live.
+//! Foco de transmissão e chat: **só Kick**. Instagram entra como cena
+//! de corte vertical (9:16), não como destino de live.
 //!
 //! REGRA DURA (política do CoinPoker): nunca analisar mão ao vivo nem
 //! sugerir jogada com o cliente de pôquer aberto. Análise de mão só
@@ -16,6 +16,7 @@ pub mod config;
 pub mod cortes;
 pub mod doacoes;
 pub mod mesas;
+pub mod transmissao;
 pub mod mixer;
 pub mod verificacao;
 

@@ -102,7 +102,7 @@ td,th{padding:5px 6px;border-bottom:1px solid var(--borda);text-align:left}
 /* Chat pequeno embaixo da webcam: mesma largura dela (bordas alinhadas),
    altura de 480×190 na escala 1080p, só as últimas mensagens. */
 .chat-mini{background:rgba(20,16,13,.85);border:1px solid var(--borda);border-radius:12px;padding:8px 10px;font-size:13px;flex:none;width:100%;aspect-ratio:480/190;max-height:42%;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
-.tela-grande{flex:1;min-width:0;position:relative;background:#0d0b09;margin:12px;border-radius:14px;overflow:hidden;display:grid;place-items:center;color:var(--muted)}
+.tela-grande{flex:1;min-width:0;position:relative;background:#0d0b09;margin:12px;border-radius:14px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;color:var(--muted)}
 /* 25% do palco: a % da grade é sobre a área interna (palco − 24px de
    padding), por isso o +6px para a coluna fechar em 25% do palco. */
 .cena-jogo{display:grid;grid-template-columns:minmax(0,1fr) calc(25% + 6px);gap:12px;padding:12px}
@@ -115,7 +115,7 @@ td,th{padding:5px 6px;border-bottom:1px solid var(--borda);text-align:left}
 .mesa-mini.foco{border-color:var(--laranja)}
 .mesa-foco{flex:1;margin:12px;border-radius:18px;background:radial-gradient(ellipse at center,#237a42,#0c3520 75%);display:grid;place-items:center;color:#eaffef;position:relative;text-align:center;padding:20px}
 .vertical-wrap{flex:1;display:flex;gap:16px;align-items:center;justify-content:center;padding:14px}
-.quadro-vertical{position:relative;height:100%;aspect-ratio:9/16;max-width:92%;background:#000;border-radius:18px;overflow:hidden;border:1px solid var(--borda)}
+.quadro-vertical{position:relative;flex:none;width:min(calc((100dvh - 200px)*9/16),92%);aspect-ratio:9/16;max-height:100%;background:#000;border-radius:18px;overflow:hidden;border:1px solid var(--borda)}
 .quadro-vertical canvas{width:100%;height:100%;display:block}
 .zona-guia{position:absolute;background:rgba(255,90,90,.28);border:1px dashed rgba(255,90,90,.8);color:#ffd7d7;font-size:10px;display:grid;place-items:center;z-index:6;pointer-events:none}
 .cortes-lista{width:300px;flex:none;align-self:stretch;overflow:auto}
@@ -129,4 +129,144 @@ input[type=range]{accent-color:var(--laranja);flex:1}
 .linha-mixer{display:flex;align-items:center;gap:10px;margin:12px 0}
 .linha-mixer .nome{width:120px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (max-width:900px){#chatLateral{display:none}.coluna-direita{display:none}}
+@media (max-width:900px){#chatLateral{display:none}.coluna-direita{display:none}.cena-jogo{grid-template-columns:minmax(0,1fr)}.coluna-jogo{display:none}}
+
+/* Microfone: aberto x riscado (dock, palco e mixer), laranja da dock */
+.mic-icone{width:24px;height:24px;display:block}
+.dock-item .icone .mic-icone{width:25px;height:25px}
+.mic-selo{position:absolute;right:10px;bottom:10px;display:flex;gap:5px;align-items:center;background:rgba(0,0,0,.55);color:var(--laranja);padding:4px 10px 4px 7px;border-radius:999px;font-size:12px;font-weight:700;z-index:5}
+.mic-selo .mic-icone{width:16px;height:16px}
+.mic-selo.mudo{color:#fff;background:rgba(190,40,40,.75)}
+.btn-mudo{display:inline-flex;align-items:center;gap:6px;color:var(--laranja)}
+.btn-mudo .mic-icone{width:17px;height:17px}
+.btn-trocar-video{position:absolute;top:10px;left:10px;z-index:7;background:rgba(20,16,13,.85);color:var(--laranja);font-size:12px;padding:5px 10px}
+
+/* ===== Overlay igual ao da versão web (tema Fogo salvo) ===== */
+:root { --accent: #ff6d00; --accent2: #ff1744; --ov-opacity: .92; --ov-radius: 14px; --titulo-escala: 1; }
+#palco {
+  background:
+    radial-gradient(120% 140% at 20% 0%, color-mix(in srgb, var(--accent) 33%, transparent) 0%, #0d0b16 55%),
+    radial-gradient(100% 120% at 90% 100%, color-mix(in srgb, var(--accent2) 27%, transparent) 0%, transparent 60%),
+    #0d0b16;
+  border: 1px solid #2b2742; border-radius: 16px;
+}
+body[data-fonte="forte"] .titulo-overlay { font-family: "Sora", system-ui, sans-serif; }
+body[data-fonte="redonda"] .titulo-overlay { font-family: "Baloo 2", system-ui, sans-serif; }
+body[data-fonte="mono"] .titulo-overlay { font-family: "JetBrains Mono", monospace; }
+.titulo-overlay { font-weight: 800; color: #fff; }
+.cena-live { flex-direction: column; padding: 1.2%; gap: 1.2%; }
+.cena-corpo { display: flex; gap: 1.2%; flex: 1; min-height: 0; width: 100%; }
+.faixa-topo { position: relative; display: flex; align-items: center; gap: 10px; height: 9%; min-height: 44px; flex: none; }
+.avatar-topo-cena { width: 52px; height: 52px; flex: none; }
+.selo-ao-vivo { background: #ff2d55; color: #fff; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 3px 8px; letter-spacing: .04em; }
+.selo-teste { background: #3a3554; color: #cfc9ec; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 3px 8px; }
+.pill-assumiu { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 4px 12px; }
+.pill-cena { position: absolute; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.55); backdrop-filter: blur(4px);
+  border-radius: 999px; padding: 7px 22px; font-weight: 800; font-size: clamp(13px, 1.8vw, 24px); color: #fff; white-space: nowrap; }
+.pill-icone { color: var(--accent); }
+.nome-jogo { background: transparent; border: none; outline: none; color: #fff; font: inherit; text-align: center; width: 340px; max-width: 44vw; }
+.nome-jogo::placeholder { color: rgba(255,255,255,.55); }
+.nome-jogo:focus { border-bottom: 2px solid var(--accent); }
+.avatar-muninn img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 50%; display: block; }
+.avatar-muninn { background: #16141f; border: 2px solid var(--accent); overflow: visible; }
+.avatar-cena { width: 64px; height: 64px; }
+.camera-topo-esq { position: absolute; left: 2%; top: 3%; display: flex; align-items: center; gap: 10px; z-index: 20; }
+.webcam-coluna { flex: none; }
+.webcam-caixa { position: relative; background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
+  border: 2px solid var(--accent); border-radius: var(--ov-radius); opacity: var(--ov-opacity);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 40%, transparent); overflow: hidden; }
+.webcam-caixa video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sem-camera { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; color: #fff; font-weight: 700; }
+.sem-camera img { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; object-position: top; }
+.webcam-linha-inferior { position: absolute; left: 3%; bottom: 4%; max-width: 94%; display: flex; gap: 6px; align-items: center; }
+.insta-selo { background: linear-gradient(90deg, #833ab4, #fd1d1d 55%, #fcb045); color: #fff; font-weight: 800;
+  font-size: 13px; border-radius: 999px; padding: 3px 10px; box-shadow: 0 2px 10px rgba(0,0,0,.45); white-space: nowrap; }
+.insta-selo-palco { position: absolute; left: 2%; bottom: 3%; z-index: 20; }
+.etiqueta-canal { background: rgba(0,0,0,.6); color: #fff; font-weight: 700; font-size: 13px; border-radius: 7px;
+  padding: 3px 8px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.ponto-online { width: 8px; height: 8px; border-radius: 50%; background: #34d399; display: inline-block; animation: pulso 1.6s infinite; flex: none; }
+@keyframes pulso { 50% { opacity: .35; } }
+.etiqueta-canal .mic-selo { position: static; background: transparent; padding: 0; font-size: 12px; }
+.meta-compacta { background: rgba(0,0,0,.55); backdrop-filter: blur(4px); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 9px; padding: 6px 10px; opacity: var(--ov-opacity); margin-top: 8px; }
+.meta-texto { color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.barra-meta { height: 6px; border-radius: 999px; background: rgba(255,255,255,.15); margin-top: 5px; overflow: hidden; }
+.barra-meta > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .7s cubic-bezier(.22,1,.36,1); }
+.meta-canto { position: absolute; left: 2%; bottom: 9%; width: 24%; z-index: 20; margin: 0; }
+.chat-mini { flex: 1; min-height: 0; background: rgba(0,0,0,.5); backdrop-filter: blur(4px);
+  border: 1px solid rgba(255,255,255,.16); border-radius: 12px; opacity: var(--ov-opacity);
+  display: flex; flex-direction: column; padding: 8px 12px; margin-top: 8px; }
+.chat-mini-cabecalho { display: flex; justify-content: space-between; align-items: center; color: rgba(255,255,255,.85);
+  font-weight: 800; font-size: 13px; letter-spacing: .08em; }
+.chat-mini-msgs { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; overflow: hidden;
+  color: rgba(255,255,255,.95); font-size: 15px; overflow-wrap: anywhere; }
+.nome-chat { color: var(--accent2); }
+.nome-muninn { color: var(--accent); }
+.chat-vazio { color: rgba(255,255,255,.65); text-align: center; }
+.coluna-jogo, .coluna-direita { width: 25%; flex: none; display: flex; flex-direction: column; min-height: 0; }
+.tela-grande, .mesa-foco { background: rgba(0,0,0,.7); border: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 16px; }
+.mesa-mini { background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.22); border-radius: 12px; position: relative; }
+.mesa-etiqueta { background: rgba(0,0,0,.65); color: #fff; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
+.aviso-react-transmissao { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.75); color: #ffd9a8;
+  font-size: 12px; font-weight: 700; border-radius: 8px; padding: 5px 10px; }
+.cena-inicio { align-items: center; }
+.muninn-gigante-img { height: 92%; max-width: 34%; object-fit: contain; align-self: flex-end; margin-left: -3%; filter: drop-shadow(0 12px 28px rgba(0,0,0,.55)); }
+.inicio-texto { flex: 1; }
+.frase-grande { font-size: calc(clamp(28px, 5.3vw, 84px) * var(--titulo-escala)); line-height: 1.05; }
+.inicio-sub { color: rgba(255,255,255,.75); font-size: clamp(13px, 1.6vw, 22px); }
+.barrinha-inicio { height: 7px; width: 170px; border-radius: 999px; background: rgba(255,255,255,.15); overflow: hidden; margin: 14px 0; }
+.barrinha-inicio > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+.pill-encerrando { display: inline-block; background: rgba(0,0,0,.55); color: #fff; border-radius: 999px; padding: 6px 16px; font-weight: 700; }
+.cena-pausa { position: relative; }
+.pausa-titulo { position: absolute; left: 5%; top: 22%; width: 52%; }
+.pausa-volto { font-size: calc(clamp(34px, 5.2vw, 88px) * var(--titulo-escala)); }
+.pausa-coluna { position: absolute; right: 2%; top: 12%; width: 33%; display: flex; flex-direction: column; }
+.pausa-faixa { position: absolute; left: 2%; bottom: 12%; width: 58%; display: flex; gap: 16px; align-items: center;
+  background: rgba(0,0,0,.65); backdrop-filter: blur(4px); border: 1px solid color-mix(in srgb, var(--accent) 53%, transparent);
+  border-radius: calc(var(--ov-radius) + 4px); padding: 16px 22px; color: rgba(255,255,255,.92); }
+.avatar-pausa { width: 84px; height: 84px; flex: none; animation: flutua 6s ease-in-out infinite; }
+@keyframes flutua { 50% { transform: translateY(-7px); } }
+.pausa-comentario { color: rgba(255,255,255,.8); margin-top: 4px; }
+#alertaFaixa { background: linear-gradient(90deg, var(--accent), var(--accent2)); border: 1px solid rgba(255,255,255,.35); }
+.temas-overlay { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.temas-overlay button { color: #fff; font-weight: 800; border: none; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+/* Medidores do mixer */
+.linha-mixer { display: grid; grid-template-columns: 110px 1fr 52px auto; gap: 8px 12px; align-items: center; margin: 12px 0; }
+.medidor { grid-column: 2 / 4; height: 12px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; display: block; }
+.medidor-preenchimento { display: block; height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, #22c55e 0 70%, #facc15 85%, #ef4444 100%); background-size: 480px 100%; transition: width .05s linear; }
+.medidor-preenchimento.quente { filter: brightness(1.25); }
+.medidor-preenchimento.estourando { background: #ef4444; }
+.clip { font-weight: 900; color: #fb7185; font-size: 13px; letter-spacing: .05em; min-width: 82px; }
+.clip.ativo { animation: pulso .5s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ponto-online, .avatar-pausa, .clip.ativo { animation: none; }
+}
+
+/* Ajustes de conflito com o CSS antigo (overlay manda) */
+.cena-inicio { background: transparent; }
+.frase-grande { max-width: none; }
+.insta-selo { position: static; }
+.insta-selo .ig { color: #fff; font-size: 13px; }
+.coluna-direita { width: 25%; padding: 0; gap: 0; }
+.coluna-direita .chat-mini, .coluna-jogo .chat-mini { flex: 1; }
+.chat-mini { aspect-ratio: auto; max-height: none; justify-content: flex-start; width: auto; }
+.cena-jogo { display: flex; padding: 0; }
+.tela-grande { margin: 0; }
+.mesa-foco { margin: 0; }
+.mesas-coluna { width: 15%; padding: 0; gap: 1.2%; }
+.mesa-mini { display: block; text-align: left; padding: 8px; }
+.avatar-cena { position: static; width: 64px; }
+.chat-sobreposto { right: 2%; bottom: auto; top: 50%; transform: translateY(-50%); width: 27%; max-height: 76%; z-index: 20; }
+.chat-sobreposto .chat-mini { margin: 0; width: 100%; }
+.camera-cheia .meta-compacta { left: 2%; bottom: 9%; width: 24%; }
+.sem-camera { position: static; }
+.camera-cheia .sem-camera { position: absolute; inset: 0; }
+.btn-ligar-camera { width: 88px; height: 88px; border-radius: 50%; border: 4px solid var(--accent);
+  background: rgba(0,0,0,.4); color: #fff; font-size: 34px; }
+.sem-camera-cheia span { letter-spacing: .25em; font-weight: 800; }
+.linha-mixer .nome { width: auto; }
+@media (max-width: 900px) {
+  .coluna-direita, .coluna-jogo { display: none; }
+  .cena-jogo { display: flex; }
+}

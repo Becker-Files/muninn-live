@@ -1,6 +1,6 @@
 //! Alertas em faixa no topo (estilo jornal), sem tampar a tela —
-//! pode haver mão importante acontecendo. Eventos da Kick (live) e
-//! do TikTok (cena vertical: rosa/presente). Liga/desliga por evento.
+//! pode haver mão importante acontecendo. Eventos da Kick (live).
+//! Liga/desliga por evento.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,11 +11,6 @@ pub enum Evento {
     Inscricao,
     Doacao,
     Raid,
-    // TikTok
-    Rosa,
-    Presente,
-    NovoSeguidorTikTok,
-    AssinanteTikTok,
     Compartilhamento,
 }
 
@@ -26,10 +21,6 @@ impl Evento {
             Evento::Inscricao => format!("{quem} se inscreveu!"),
             Evento::Doacao => format!("{quem} doou {detalhe}!"),
             Evento::Raid => format!("{quem} chegou de raid com {detalhe}!"),
-            Evento::Rosa => format!("{quem} mandou uma rosa no TikTok!"),
-            Evento::Presente => format!("{quem} mandou {detalhe} no TikTok!"),
-            Evento::NovoSeguidorTikTok => format!("{quem} seguiu no TikTok!"),
-            Evento::AssinanteTikTok => format!("{quem} assinou no TikTok!"),
             Evento::Compartilhamento => format!("{quem} compartilhou a live!"),
         }
     }
@@ -42,8 +33,6 @@ pub struct AlertasConfig {
     pub inscricao: bool,
     pub doacao: bool,
     pub raid: bool,
-    pub rosa: bool,
-    pub presente: bool,
     pub som: bool,
 }
 
@@ -54,8 +43,6 @@ impl Default for AlertasConfig {
             inscricao: true,
             doacao: true,
             raid: true,
-            rosa: true,
-            presente: true,
             som: true,
         }
     }
@@ -68,11 +55,7 @@ impl AlertasConfig {
             Evento::Inscricao => self.inscricao,
             Evento::Doacao => self.doacao,
             Evento::Raid => self.raid,
-            Evento::Rosa => self.rosa,
-            Evento::Presente => self.presente,
-            Evento::NovoSeguidorTikTok | Evento::AssinanteTikTok | Evento::Compartilhamento => {
-                self.presente
-            }
+            Evento::Compartilhamento => self.seguidor,
         }
     }
 }
@@ -83,7 +66,7 @@ mod tests {
 
     #[test]
     fn textos_e_liga_desliga() {
-        assert!(Evento::Rosa.texto("mari.clara", "").contains("rosa"));
+        assert!(Evento::Seguidor.texto("mari.clara", "").contains("seguir"));
         let mut c = AlertasConfig::default();
         assert!(c.ligado(Evento::Doacao));
         c.doacao = false;

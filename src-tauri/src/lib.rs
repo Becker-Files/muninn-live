@@ -50,7 +50,7 @@ fn verificar(camera: bool, microfone: bool, captura_tela: bool, config: Config) 
         microfone,
         captura_tela,
         chat_kick_conectado: false,       // fase nativa
-        chave_transmissao_no_cofre: false, // fase nativa (cofre do Windows)
+        chave_transmissao_no_cofre: transmissao::ler_chave().is_some(),
         config_valida: config.validar().is_empty(),
     };
     verificacao::verificar(&entradas)
@@ -69,6 +69,53 @@ fn estado_nativo() -> Vec<String> {
     ]
 }
 
+#[tauri::command]
+fn estado_transmissao() -> transmissao::EstadoTransmissao {
+    transmissao::estado_transmissao()
+}
+
+#[tauri::command]
+fn salvar_chave_kick(chave: String) -> Result<transmissao::EstadoTransmissao, String> {
+    transmissao::salvar_chave(&chave)?;
+    Ok(transmissao::estado_transmissao())
+}
+
+#[tauri::command]
+fn apagar_chave_kick() -> Result<transmissao::EstadoTransmissao, String> {
+    transmissao::apagar_chave()?;
+    Ok(transmissao::estado_transmissao())
+}
+
+#[tauri::command]
+async fn baixar_motor_transmissao() -> Result<transmissao::EstadoTransmissao, String> {
+    tauri::async_runtime::spawn_blocking(transmissao::baixar_ffmpeg)
+        .await
+        .map_err(|e| format!("download do motor interrompido: {e}"))??;
+    Ok(transmissao::estado_transmissao())
+}
+
+#[tauri::command]
+fn iniciar_transmissao(
+    largura: u32,
+    altura: u32,
+    fps: u32,
+    bitrate_kbps: u32,
+) -> Result<transmissao::EstadoTransmissao, String> {
+    transmissao::iniciar(largura, altura, fps, bitrate_kbps)
+}
+
+#[tauri::command]
+fn enviar_pedaco_transmissao(dados_base64: String) -> Result<(), String> {
+    transmissao::enviar_pedaco(&dados_base64)
+}
+
+#[tauri::command]
+async fn parar_transmissao() -> transmissao::EstadoTransmissao {
+    tauri::async_runtime::spawn_blocking(transmissao::parar)
+        .await
+        .unwrap_or_else(|_| transmissao::estado_transmissao())
+}
+
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -77,7 +124,14 @@ pub fn run() {
             resposta_comando,
             payload_pix,
             verificar,
-            estado_nativo
+            estado_nativo,
+            estado_transmissao,
+            salvar_chave_kick,
+            apagar_chave_kick,
+            baixar_motor_transmissao,
+            iniciar_transmissao,
+            enviar_pedaco_transmissao,
+            parar_transmissao
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Muninn Live");
