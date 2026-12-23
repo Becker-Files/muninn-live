@@ -20,3 +20,6 @@ muninn-core = { path = "../crates/muninn-core" }
 # Cofre do Windows (Credential Manager) para a chave da Kick.
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", default-features = false, features = ["windows-native"] }
+# Download do motor (só o ffmpeg.exe, ~30 MB) sem terminal visível.
+ureq = { version = "2", default-features = false, features = ["tls"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

@@ -76,6 +76,17 @@ pub fn apagar_chave() -> Result<(), String> {
 
 /* ---------------- motor FFmpeg ---------------- */
 
+/// Nunca abrir janela de terminal visível ao chamar processo filho.
+fn sem_janela(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
 fn pasta_motor() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("MuninnLive").join("ffmpeg"))
 }
@@ -103,12 +114,34 @@ pub fn caminho_ffmpeg() -> Option<PathBuf> {
             }
         }
     }
-    // PATH: testa executando -version rapidinho
+    // PATH: testa executando -version uma vez só (a interface
+    // consulta o estado várias vezes por segundo no progresso).
+    static NO_PATH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let nome = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
-    if Command::new(nome).arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false) {
+    let achou = *NO_PATH.get_or_init(|| {
+        sem_janela(&mut Command::new(nome)).arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+    });
+    if achou {
         return Some(PathBuf::from(nome));
     }
     None
+}
+
+#[derive(Clone, Default)]
+struct ProgressoMotor {
+    baixando: bool,
+    baixados: u64,
+    total: u64,
+    erro: String,
+}
+static PROGRESSO_MOTOR: Mutex<Option<ProgressoMotor>> = Mutex::new(None);
+fn progresso_motor() -> ProgressoMotor {
+    PROGRESSO_MOTOR.lock().map(|g| g.clone().unwrap_or_default()).unwrap_or_default()
+}
+fn definir_progresso(f: impl FnOnce(&mut ProgressoMotor)) {
+    if let Ok(mut g) = PROGRESSO_MOTOR.lock() {
+        f(g.get_or_insert_with(Default::default));
+    }
 }
 
 /// Baixa o motor de transmissão (FFmpeg, build essentials da
@@ -116,36 +149,81 @@ pub fn caminho_ffmpeg() -> Option<PathBuf> {
 /// aperta o botão nos Ajustes — nada é baixado escondido.
 #[cfg(windows)]
 pub fn baixar_ffmpeg() -> Result<String, String> {
+    // Só o ffmpeg.exe (build essentials da gyan.dev, a mesma de
+    // antes), gzip de ~29,6 MB — em vez do pacote completo de
+    // 119 MB com ffplay/ffprobe que o programa não usa.
+    const URL_MOTOR: &str = "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz";
     if caminho_ffmpeg().is_some() {
         return Ok("motor de transmissão já está pronto".into());
     }
+    if progresso_motor().baixando {
+        return Err("o motor já está baixando — espera terminar".into());
+    }
+    definir_progresso(|p| *p = ProgressoMotor { baixando: true, ..Default::default() });
+    let resultado = baixar_motor_inner(URL_MOTOR);
+    match &resultado {
+        Ok(_) => definir_progresso(|p| p.baixando = false),
+        Err(e) => definir_progresso(|p| { p.baixando = false; p.erro = e.clone(); }),
+    }
+    resultado
+}
+
+#[cfg(windows)]
+fn baixar_motor_inner(url: &str) -> Result<String, String> {
+    use std::io::Read;
     let pasta = pasta_motor().ok_or("não achei a pasta do programa no Windows")?;
     std::fs::create_dir_all(&pasta).map_err(|e| format!("não consegui criar a pasta do motor: {e}"))?;
-    let script = format!(
-        "$ErrorActionPreference='Stop'; \
-         $zip=Join-Path $env:TEMP 'muninn-ffmpeg.zip'; \
-         Invoke-WebRequest -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $zip; \
-         $tmp=Join-Path $env:TEMP 'muninn-ffmpeg'; \
-         if (Test-Path $tmp) {{ Remove-Item $tmp -Recurse -Force }}; \
-         Expand-Archive -Path $zip -DestinationPath $tmp -Force; \
-         $exe=Get-ChildItem $tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1; \
-         if (-not $exe) {{ throw 'ffmpeg.exe nao encontrado no pacote' }}; \
-         Copy-Item $exe.FullName -Destination '{}' -Force; \
-         Remove-Item $zip -Force; Remove-Item $tmp -Recurse -Force",
-        pasta.join("ffmpeg.exe").display()
-    );
-    let saida = Command::new("powershell")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script])
-        .output()
-        .map_err(|e| format!("não consegui baixar o motor: {e}"))?;
-    if !saida.status.success() {
-        let erro = String::from_utf8_lossy(&saida.stderr);
-        return Err(format!("download do motor falhou: {}", erro.trim().chars().take(300).collect::<String>()));
-    }
+    let agente = ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(30))
+        .timeout_read(std::time::Duration::from_secs(60))
+        .build();
+    let resposta = agente.get(url).call()
+        .map_err(|e| format!("não consegui baixar o motor (confere a internet e tenta de novo): {e}"))?;
+    let total: u64 = resposta.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(0);
+    definir_progresso(|p| p.total = total);
+    let gz_tmp = pasta.join("ffmpeg.exe.gz.part");
+    let exe_tmp = pasta.join("ffmpeg.exe.part");
+    let baixar = (|| -> Result<(), String> {
+        let mut leitor = resposta.into_reader();
+        let mut arquivo = std::fs::File::create(&gz_tmp)
+            .map_err(|e| format!("não consegui salvar o motor: {e}"))?;
+        let mut buf = [0u8; 65536];
+        let mut baixados: u64 = 0;
+        loop {
+            let n = leitor.read(&mut buf)
+                .map_err(|e| format!("o download do motor caiu no meio (tenta de novo): {e}"))?;
+            if n == 0 { break; }
+            arquivo.write_all(&buf[..n])
+                .map_err(|e| format!("não consegui salvar o motor: {e}"))?;
+            baixados += n as u64;
+            definir_progresso(|p| p.baixados = baixados);
+        }
+        drop(arquivo);
+        if total > 0 && baixados < total {
+            return Err("o download do motor veio incompleto — tenta de novo".into());
+        }
+        let gz = std::fs::File::open(&gz_tmp).map_err(|e| format!("não consegui abrir o motor baixado: {e}"))?;
+        let mut dec = flate2::read::GzDecoder::new(gz);
+        let mut exe = std::fs::File::create(&exe_tmp)
+            .map_err(|e| format!("não consegui salvar o motor: {e}"))?;
+        std::io::copy(&mut dec, &mut exe)
+            .map_err(|e| format!("o motor baixado veio danificado — tenta de novo: {e}"))?;
+        drop(exe);
+        let tamanho = std::fs::metadata(&exe_tmp).map(|m| m.len()).unwrap_or(0);
+        if tamanho < 10_000_000 {
+            return Err("o motor baixado veio menor que o esperado — tenta de novo".into());
+        }
+        std::fs::rename(&exe_tmp, pasta.join("ffmpeg.exe"))
+            .map_err(|e| format!("não consegui instalar o motor: {e}"))?;
+        Ok(())
+    })();
+    let _ = std::fs::remove_file(&gz_tmp);
+    let _ = std::fs::remove_file(&exe_tmp);
+    baixar?;
     if caminho_ffmpeg().is_some() {
         Ok("motor de transmissão baixado e pronto".into())
     } else {
-        Err("o motor foi baixado mas não foi encontrado depois".into())
+        Err("o motor foi baixado mas não foi encontrado depois — tenta de novo".into())
     }
 }
 
@@ -177,6 +255,10 @@ pub struct EstadoTransmissao {
     pub ffmpeg_pronto: bool,
     pub url_servidor: String,
     pub ultimo_erro: String,
+    pub motor_baixando: bool,
+    pub motor_baixados: u64,
+    pub motor_total: u64,
+    pub motor_erro: String,
 }
 
 pub fn estado_transmissao() -> EstadoTransmissao {
@@ -200,6 +282,10 @@ pub fn estado_transmissao() -> EstadoTransmissao {
         ffmpeg_pronto: caminho_ffmpeg().is_some(),
         url_servidor: core::URL_RTMPS_KICK.to_string(),
         ultimo_erro: ULTIMO_ERRO.lock().map(|e| e.clone()).unwrap_or_default(),
+        motor_baixando: progresso_motor().baixando,
+        motor_baixados: progresso_motor().baixados,
+        motor_total: progresso_motor().total,
+        motor_erro: progresso_motor().erro,
     }
 }
 
@@ -215,7 +301,7 @@ pub fn iniciar(largura: u32, altura: u32, fps: u32, bitrate_kbps: u32) -> Result
     )?;
     let qualidade = Qualidade::dentro_dos_limites(largura, altura, fps, bitrate_kbps);
     let destino = core::destino_rtmps(&chave);
-    let mut filho = Command::new(&ffmpeg)
+    let mut filho = sem_janela(&mut Command::new(&ffmpeg))
         .args(core::args_ffmpeg(&qualidade, &destino))
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

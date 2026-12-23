@@ -1420,8 +1420,14 @@ const PAINEIS = {
         <p>
           <button id="btnSalvarChave" class="primario">Guardar chave no cofre</button>
           <button id="btnApagarChave">Apagar chave</button>
-          <button id="btnBaixarMotor">Baixar motor de transmissão</button>
+          <button id="btnBaixarMotor">Baixar motor de transmissão (~30 MB)</button>
         </p>
+        <div id="progressoMotor" style="display:none;margin:6px 0">
+          <div style="height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden">
+            <div id="progressoMotorBarra" style="height:100%;width:0%;background:var(--laranja);transition:width .3s"></div>
+          </div>
+          <p id="progressoMotorTexto" style="font-size:13px;color:var(--muted);margin:4px 0 0"></p>
+        </div>
         <label>Qualidade
           <select id="qualidadeLive">
             <option value="1080p60" ${S.config.qualidade_live === "1080p60" ? "selected" : ""}>1080p60 · 8.000 kbps</option>
@@ -1471,14 +1477,47 @@ const PAINEIS = {
     $("#fraseInicio").addEventListener("change", (e) => { S.config.frase_inicio = e.target.value; salvar(); if (estado.cena === "inicio") { const f = $(".frase-grande"); if (f) f.textContent = e.target.value; } });
     $("#fraseFim").addEventListener("change", (e) => { S.config.frase_fim = e.target.value; salvar(); if (estado.cena === "fim") { const f = $(".frase-grande"); if (f) f.textContent = e.target.value; } });
     $("#mesasGrade").addEventListener("change", (e) => { S.config.mesas_grade = Number(e.target.value); estado.mesaFoco = 0; salvar(); if (estado.cena === "poker") renderCena(); });
+    const mb = (b) => (b / 1048576).toFixed(1).replace(".", ",");
     const mostrarEstadoTransmissao = async () => {
       const el = $("#estadoTransmissao");
-      if (!el) return;
+      if (!el) return null;
       const est = await consultarTransmissao();
       el.textContent = !est ? "motor de transmissão não respondeu (fora do programa desktop?)"
-        : `Chave: ${est.chave_guardada ? "guardada no cofre ✓" : "não guardada"} · Motor: ${est.ffmpeg_pronto ? "pronto ✓" : "não baixado"}${est.ultimo_erro ? ` · Último erro: ${est.ultimo_erro}` : ""}`;
+        : `Chave: ${est.chave_guardada ? "guardada no cofre ✓" : "não guardada"} · Motor: ${est.ffmpeg_pronto ? "pronto ✓" : est.motor_baixando ? "baixando…" : "não baixado"}${est.motor_erro && !est.ffmpeg_pronto ? ` · Erro: ${est.motor_erro}` : ""}${est.ultimo_erro ? ` · Último erro: ${est.ultimo_erro}` : ""}`;
       const btnMotor = $("#btnBaixarMotor");
-      if (btnMotor) btnMotor.disabled = !!(est && est.ffmpeg_pronto);
+      const caixa = $("#progressoMotor");
+      if (est && est.motor_baixando) {
+        const pct = est.motor_total > 0 ? Math.min(100, Math.floor(est.motor_baixados * 100 / est.motor_total)) : 0;
+        if (btnMotor) { btnMotor.disabled = true; btnMotor.textContent = `Baixando motor… ${pct}%`; }
+        if (caixa) {
+          caixa.style.display = "block";
+          $("#progressoMotorBarra").style.width = `${pct}%`;
+          $("#progressoMotorTexto").textContent = est.motor_total > 0
+            ? `Baixando o motor: ${mb(est.motor_baixados)} de ${mb(est.motor_total)} MB (${pct}%) — sem janela de terminal, é só esperar.`
+            : `Baixando o motor: ${mb(est.motor_baixados)} MB…`;
+        }
+      } else {
+        if (caixa) caixa.style.display = "none";
+        if (btnMotor) {
+          btnMotor.disabled = !!(est && est.ffmpeg_pronto);
+          btnMotor.textContent = est && est.ffmpeg_pronto ? "Motor pronto ✓"
+            : est && est.motor_erro ? "Tentar baixar o motor de novo (~30 MB)"
+            : "Baixar motor de transmissão (~30 MB)";
+        }
+      }
+      return est;
+    };
+    let acompanhandoMotor = false;
+    const acompanharDownloadMotor = async () => {
+      if (acompanhandoMotor) return;
+      acompanhandoMotor = true;
+      try {
+        for (;;) {
+          const est = await mostrarEstadoTransmissao();
+          if (!est || !est.motor_baixando) break;
+          await new Promise((r) => setTimeout(r, 500));
+        }
+      } finally { acompanhandoMotor = false; }
     };
     mostrarEstadoTransmissao();
     $("#btnSalvarChave").addEventListener("click", async () => {
@@ -1495,12 +1534,14 @@ const PAINEIS = {
       mostrarEstadoTransmissao();
     });
     $("#btnBaixarMotor").addEventListener("click", async (e) => {
-      e.target.disabled = true; e.target.textContent = "Baixando motor…";
-      try { await inv("baixar_motor_transmissao"); mensagemSistema("Motor de transmissão pronto."); }
+      e.target.disabled = true; e.target.textContent = "Baixando motor… 0%";
+      const promessa = inv("baixar_motor_transmissao");
+      acompanharDownloadMotor();
+      try { await promessa; mensagemSistema("Motor de transmissão pronto."); }
       catch (erro) { mensagemSistema(`Não baixou o motor: ${erro}`); }
-      e.target.textContent = "Baixar motor de transmissão";
       mostrarEstadoTransmissao();
     });
+    mostrarEstadoTransmissao().then((est) => { if (est && est.motor_baixando) acompanharDownloadMotor(); });
     $("#qualidadeLive").addEventListener("change", (e) => { S.config.qualidade_live = e.target.value; salvar(); });
     document.querySelectorAll("[data-tema]").forEach((b) => b.addEventListener("click", () => {
       const tema = TEMAS_OVERLAY.find(([nome]) => nome === b.dataset.tema);
