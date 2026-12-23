@@ -1,7 +1,7 @@
 # Muninn Live (Rust)
 
 Estúdio de live do Muninn: pôquer (Spin & Go), jogo, react e
-vibe code, transmitindo para a **Kick**, com cortes automáticos para o
+vibe code, transmitindo para as **principais plataformas** (multistream), com cortes automáticos para o
 **Instagram** (@becker.files).
 
 Versão desktop em **Rust + Tauri**: interface web (a aprovada no Space:
@@ -34,8 +34,9 @@ Motor Rust (src-tauri/src/)
 ├── lib.rs          janela + commands p/ interface
 ├── captura.rs      câmera, tela e janelas (mesas do cliente)
 ├── audio.rs        microfone, mixagem, detecção de reação
-├── transmissao.rs  composição -> FFmpeg -> RTMP p/ Kick
-├── chat_kick.rs    chat real, comandos (cooldown 10s), moderação
+├── transmissao.rs  composição -> FFmpeg -> RTMP p/ cada destino ligado
+├── plataformas.rs  top 10 plataformas, destinos RTMP, multistream
+├── chat.rs         chat por plataforma, comandos (cooldown 10s)
 ├── mesas.rs        foco: ação > mouse > primeira (máx. 8)
 ├── cortes.rs       cortes 9:16 1080x1920 + legenda, timelapse
 ├── atualizacao.rs  GitHub Releases
@@ -64,3 +65,24 @@ Nenhuma credencial fica no código nem no repositório.
 
 Nota visual: ícone do Instagram segue o padrão alaranjado da dock,
 igual ao resto dos ícones.
+
+
+## Plataformas (top 10) e multistream
+
+Destino configurável por plataforma (liga/desliga, chave no cofre do
+Windows); transmissão simultânea para várias prevista na arquitetura.
+
+| Plataforma | RTMP | Chat |
+|---|---|---|
+| Kick | sim | sim |
+| Twitch | sim | sim |
+| YouTube | sim | sim |
+| TikTok | sim (chave no painel, com requisitos) | sim |
+| Instagram | quando liberado (live producer) | sim |
+| Facebook | sim | sim |
+| X (Twitter) | sim | sim |
+| Trovo | sim | sim |
+| Rumble | sim | sim |
+| DLive | sim | sim |
+
+Cortes verticais continuam focados no Instagram.
