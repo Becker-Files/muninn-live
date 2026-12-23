@@ -50,14 +50,13 @@ fn payload_pix(chave: String, valor: Option<f64>) -> String {
 }
 
 #[tauri::command]
-fn verificar(camera: bool, microfone: bool, captura_tela: bool, config: Config) -> Vec<String> {
+fn verificar(camera: bool, microfone: bool) -> Vec<String> {
+    let trans = transmissao::estado_transmissao();
     let entradas = verificacao::Entradas {
         camera,
         microfone,
-        captura_tela,
-        chat_kick_conectado: false, // fase nativa
-        chave_transmissao_no_cofre: transmissao::ler_chave().is_some(),
-        config_valida: config.validar().is_empty(),
+        chave_transmissao_no_cofre: trans.chave_guardada,
+        motor_transmissao_pronto: trans.ffmpeg_pronto,
     };
     verificacao::verificar(&entradas)
         .iter()

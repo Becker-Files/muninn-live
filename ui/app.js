@@ -990,7 +990,7 @@ async function verificarEComecar() {
   const area = $("#verifArea");
   if (!area) return;
   const token = ++estado.verifToken;
-  area.innerHTML = `<p style="color:var(--muted)">verificando câmera, microfone e mecanismos…</p>`;
+  area.innerHTML = `<p style="color:var(--muted)">verificando câmera, microfone e transmissão…</p>`;
   const cameraOk = await ligarCamera();
   if (token !== estado.verifToken || estado.cena !== "inicio") return;
   const trans = await consultarTransmissao();
@@ -999,14 +999,11 @@ async function verificarEComecar() {
   const itens = [
     { nome: "Câmera", estado: cameraOk ? "ok" : "falha", detalhe: cameraOk ? "webcam pronta" : "câmera não liberada" },
     { nome: "Microfone", estado: estado.micPronto ? "ok" : "falha", detalhe: estado.micPronto ? "microfone pronto" : "microfone não liberado" },
-    { nome: "Captura de tela", estado: estado.streamTela ? "ok" : "aviso", detalhe: estado.streamTela ? "tela pronta" : "sem captura (liga na cena)" },
-    { nome: "Chat da Kick", estado: estado.chatKick.conectado ? "ok" : "aviso", detalhe: estado.chatKick.conectado ? estado.chatKick.detalhe : (S.config.canal_kick ? (estado.chatKick.detalhe || "conectando no chat…") : "informe o nome do canal em Chat ou Ajustes") },
     { nome: "Transmissão Kick", estado: transOk ? "ok" : "falha",
       detalhe: transOk ? "chave no cofre e motor prontos — transmite sem OBS"
         : !trans ? "não consegui falar com o programa — feche e abra de novo; depois confira em Ajustes → Transmissão"
         : [!trans.chave_guardada && "guardar a chave", !trans.ffmpeg_pronto && "baixar o motor"].filter(Boolean).join(" e ")
           .replace(/^/, "falta ") + " em Ajustes → Transmissão" },
-    { nome: "Configurações", estado: "ok", detalhe: "tudo válido" },
   ];
   const critica = itens.some((i) => i.estado === "falha");
   area.innerHTML = `<div class="cartao" style="margin-top:16px;max-width:480px">
