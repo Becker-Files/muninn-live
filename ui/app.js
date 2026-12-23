@@ -154,15 +154,17 @@ function anexarStreams() {
   document.querySelectorAll("video[data-stream=camera]").forEach((v) => { if (estado.streamCamera) v.srcObject = estado.streamCamera; });
   document.querySelectorAll("video[data-stream=tela]").forEach((v) => { if (estado.streamTela) v.srcObject = estado.streamTela; });
 }
-function caixaWebcam(largura = 480) {
+function caixaWebcam(largura = 480, fluida = false) {
   const altura = Math.round(largura * 9 / 16);
+  const estiloCaixa = fluida ? "width:100%;aspect-ratio:16/9" : `width:${largura}px;max-width:100%;height:${altura}px`;
+  const estiloMeta = fluida ? "width:100%" : `width:${largura}px;max-width:100%`;
   return `<div>
-    <div class="webcam-caixa" style="width:${largura}px;max-width:100%;height:${altura}px">
+    <div class="webcam-caixa" style="${estiloCaixa}">
       ${estado.streamCamera ? `<video data-stream="camera" autoplay muted playsinline></video>`
         : `<div class="sem-camera">câmera desligada<br><button data-acao="camera">Ligar câmera</button></div>`}
       <div class="insta-selo"><span class="ig">◎</span> @${esc(S.config.instagram)}</div>
     </div>
-    ${S.config.meta_ligada ? `<div class="meta-compacta" style="width:${largura}px;max-width:100%">
+    ${S.config.meta_ligada ? `<div class="meta-compacta" style="${estiloMeta}">
       Meta Instagram ${S.config.meta_atual}/${S.config.meta_objetivo}
       <div class="barra-meta"><div style="width:${Math.min(100, S.config.meta_atual * 100 / Math.max(1, S.config.meta_objetivo))}%"></div></div></div>` : ""}
   </div>`;
@@ -194,15 +196,27 @@ function renderCena() {
         ${c === "fim" ? `<div class="contagem" id="contagemFim">60</div><p style="color:var(--muted)">encerrando sozinho… troque de cena para cancelar</p>` : `<div id="verifArea"></div>`}
       </div></div>`;
   } else if (c === "camera") {
-    palco.innerHTML = `<div class="cena" style="align-items:center;justify-content:center;gap:16px;padding:16px">
-      <div style="flex:1;max-width:900px">${caixaWebcam(880)}</div>
-      <div style="width:320px;align-self:stretch;display:flex">${chatMini()}</div></div>`;
+    palco.innerHTML = `<div class="cena-camera">
+      <div class="camera-cheia">
+        ${estado.streamCamera ? `<video data-stream="camera" autoplay muted playsinline></video>`
+          : `<div class="sem-camera">câmera desligada<br><button data-acao="camera">Ligar câmera</button></div>`}
+        <div class="insta-selo"><span class="ig">◎</span> @${esc(S.config.instagram)}</div>
+        ${S.config.meta_ligada ? `<div class="meta-compacta">
+          Meta Instagram ${S.config.meta_atual}/${S.config.meta_objetivo}
+          <div class="barra-meta"><div style="width:${Math.min(100, S.config.meta_atual * 100 / Math.max(1, S.config.meta_objetivo))}%"></div></div></div>` : ""}
+      </div>
+      <div class="avatar-cena" title="Muninn">M</div>
+      <div class="chat-sobreposto">${chatMini()}</div>
+    </div>`;
   } else if (c === "pausa") {
     palco.innerHTML = `<div class="cena" style="align-items:center;justify-content:center;gap:16px;padding:16px">
       <div>${caixaWebcam(640)}<p style="text-align:center;color:var(--laranja);font-weight:700">Pausa — a Muninn está segurando o chat</p></div>
       <div style="width:340px;align-self:stretch;display:flex">${chatMini()}</div></div>`;
-  } else if (c === "jogo" || c === "vibecode") {
-    palco.innerHTML = `<div class="cena">${telaGrande(c === "jogo" ? "captura do jogo" : "captura do que está sendo construído")}${colunaDireita()}</div>`;
+  } else if (c === "jogo") {
+    palco.innerHTML = `<div class="cena cena-jogo">${telaGrande("captura do jogo")}
+      <div class="coluna-jogo">${caixaWebcam(400, true)}${chatMini()}</div></div>`;
+  } else if (c === "vibecode") {
+    palco.innerHTML = `<div class="cena">${telaGrande("captura do que está sendo construído")}${colunaDireita()}</div>`;
   } else if (c === "poker") {
     const grade = S.config.mesas_grade;
     const minis = Array.from({ length: grade }, (_, i) => i).filter((i) => i !== estado.mesaFoco)
