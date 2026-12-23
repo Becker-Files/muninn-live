@@ -1,7 +1,8 @@
 [package]
 name = "muninn-live"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
+description = "Muninn Live - estudio de streaming desktop (Rust + Tauri), foco Kick"
 
 [lib]
 name = "muninn_live_lib"
@@ -14,3 +15,4 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+muninn-core = { path = "../crates/muninn-core" }

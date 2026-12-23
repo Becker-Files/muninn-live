@@ -1,0 +1,8 @@
+[package]
+name = "muninn-core"
+version = "0.2.0"
+edition = "2021"
+description = "Nucleo do Muninn Live: regras, comandos, mesas, cortes, mixer, comunidade e Pix (sem dependencias de janela, testavel em qualquer sistema)"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

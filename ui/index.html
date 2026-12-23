@@ -1,12 +1,53 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Muninn Live</title>
-<style>body{margin:0;font-family:system-ui;background:#14100d;color:#f5ede6;display:grid;place-items:center;height:100vh}
-.card{text-align:center}.logo{font-size:64px}h1{color:#ff8c42;margin:.2em 0}p{opacity:.8}</style></head>
-<body><div class="card"><div class="logo">🐦‍⬛</div><h1>Muninn Live</h1>
-<p>Esqueleto em Rust (Tauri). Interface completa entra na próxima fase.</p>
-<p id="estado">carregando estado…</p></div>
-<script>
-const inv = window.__TAURI__?.core?.invoke;
-if (inv) inv('estado').then(s=>document.getElementById('estado').textContent=s).catch(()=>{});
-else document.getElementById('estado').textContent='motor Rust conectado na versão desktop';
-</script></body></html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muninn Live</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topo">
+  <div class="marca"><span class="avatar-mini" id="avatarTopo">M</span><strong>Muninn Live</strong>
+    <span class="selo" id="seloEstado">fora do ar</span></div>
+  <div class="topo-acoes">
+    <span id="relogioLive" class="relogio"></span>
+    <button id="btnLive" class="primario">Entrar ao vivo</button>
+  </div>
+</header>
+
+<main id="principal">
+  <section id="palcoWrap">
+    <div class="rotulo-palco">só isso aparece na live</div>
+    <div id="palco"></div>
+    <div id="alertaFaixa" class="oculto"></div>
+  </section>
+  <aside id="chatLateral">
+    <div class="chat-cabecalho">
+      <strong>Chat da Kick</strong>
+      <span class="selo">só você vê · não aparece na live</span>
+    </div>
+    <div id="muninnAssumiu" class="oculto">Muninn assumiu o chat</div>
+    <div id="chatMensagens"></div>
+    <div id="filaMuninn" class="oculto"></div>
+    <form id="chatForm">
+      <input id="chatEntrada" placeholder="Testar mensagem ou comando (!instagram)" autocomplete="off">
+      <button type="submit">Enviar</button>
+    </form>
+  </aside>
+</main>
+
+<section id="painel" class="oculto">
+  <div class="painel-cabecalho">
+    <strong id="painelTitulo"></strong>
+    <span class="selo">só você vê · não aparece na live</span>
+    <button id="btnVoltar">Voltar pra live</button>
+  </div>
+  <div id="painelConteudo"></div>
+</section>
+
+<nav id="dock" aria-label="Cenas e painéis"></nav>
+
+<script src="app.js"></script>
+</body>
+</html>
