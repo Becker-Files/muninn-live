@@ -86,3 +86,7 @@ Windows); transmissão simultânea para várias prevista na arquitetura.
 | DLive | sim | sim |
 
 Cortes verticais continuam focados no Instagram.
+
+Chat unificado: os chats de todas as plataformas vêm para UM chat só,
+o do Muninn Live, e cada comentário aparece com a logo da plataforma
+de onde veio na frente.

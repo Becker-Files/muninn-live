@@ -20,3 +20,15 @@ pub fn extrair_pedido(msg: &str) -> Option<&str> {
     msg.trim().strip_prefix("pedido:").map(str::trim).filter(|s| !s.is_empty()) }
 #[cfg(test)] mod tests { use super::*;
     #[test] fn pedido() { assert_eq!(extrair_pedido("pedido: um timer"), Some("um timer")); } }
+
+/// Chat unificado: comentários de TODAS as plataformas chegam num chat
+/// só, o do Muninn Live, cada um com a logo da plataforma de origem
+/// na frente (campo `plataforma`).
+use crate::plataformas::Plataforma;
+#[derive(Debug, Clone)]
+pub struct MensagemChat {
+    pub plataforma: Plataforma, // origem -> logo exibida na frente
+    pub autor: String,
+    pub texto: String,
+    pub doacao: bool,
+}
