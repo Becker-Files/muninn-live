@@ -1,4 +1,4 @@
-//! Checagem do Início: verifica somente câmera, microfone e transmissão,
+//! Checagem do Início: verifica somente câmera, microfone, transmissão e configurações,
 //! como o usuário pediu (2026-12-23). Captura de tela, chat e configurações
 //! não entram aqui e nunca amarelam nem seguram a largada.
 //! Tudo certo -> live começa e vai sozinha para a cena Câmera.
@@ -24,6 +24,7 @@ pub struct Entradas {
     pub microfone: bool,
     pub chave_transmissao_no_cofre: bool,
     pub motor_transmissao_pronto: bool,
+    pub config_valida: bool,
 }
 
 pub fn verificar(e: &Entradas) -> Vec<ItemVerificacao> {
@@ -43,6 +44,7 @@ pub fn verificar(e: &Entradas) -> Vec<ItemVerificacao> {
         item("Câmera", e.camera, "webcam pronta", "câmera não liberada"),
         item("Microfone", e.microfone, "microfone pronto", "microfone não liberado"),
         item("Transmissão Kick", transmissao_ok, detalhe_transmissao, detalhe_transmissao),
+        item("Configurações", e.config_valida, "tudo válido", "configuração inválida — confira em Ajustes"),
     ]
 }
 
@@ -60,14 +62,15 @@ mod tests {
             microfone: true,
             chave_transmissao_no_cofre: true,
             motor_transmissao_pronto: true,
+            config_valida: true,
         }
     }
 
     #[test]
-    fn so_camera_microfone_e_transmissao() {
+    fn so_camera_microfone_transmissao_e_configuracoes() {
         let itens = verificar(&tudo_ok());
         let nomes: Vec<&str> = itens.iter().map(|i| i.nome).collect();
-        assert_eq!(nomes, vec!["Câmera", "Microfone", "Transmissão Kick"]);
+        assert_eq!(nomes, vec!["Câmera", "Microfone", "Transmissão Kick", "Configurações"]);
         assert!(itens.iter().all(|i| i.estado == EstadoItem::Ok));
         assert!(pode_comecar(&itens));
     }
@@ -79,6 +82,7 @@ mod tests {
             Entradas { microfone: false, ..tudo_ok() },
             Entradas { chave_transmissao_no_cofre: false, ..tudo_ok() },
             Entradas { motor_transmissao_pronto: false, ..tudo_ok() },
+            Entradas { config_valida: false, ..tudo_ok() },
         ] {
             assert!(!pode_comecar(&verificar(&e)));
         }

@@ -986,11 +986,16 @@ function dispararAlerta(evento, quem, detalhe = "") {
 
 
 /* ---------- verificação do Início, live, fim e resumo ---------- */
+function configValida() {
+  const c = S.config;
+  return [2, 4, 6, 8].includes(c.mesas_grade) && c.meta_objetivo > 0
+    && c.sensibilidade_corte >= 1 && c.sensibilidade_corte <= 10;
+}
 async function verificarEComecar() {
   const area = $("#verifArea");
   if (!area) return;
   const token = ++estado.verifToken;
-  area.innerHTML = `<p style="color:var(--muted)">verificando câmera, microfone e transmissão…</p>`;
+  area.innerHTML = `<p style="color:var(--muted)">verificando câmera, microfone, transmissão e configurações…</p>`;
   const cameraOk = await ligarCamera();
   if (token !== estado.verifToken || estado.cena !== "inicio") return;
   const trans = await consultarTransmissao();
@@ -1004,6 +1009,7 @@ async function verificarEComecar() {
         : !trans ? "não consegui falar com o programa — feche e abra de novo; depois confira em Ajustes → Transmissão"
         : [!trans.chave_guardada && "guardar a chave", !trans.ffmpeg_pronto && "baixar o motor"].filter(Boolean).join(" e ")
           .replace(/^/, "falta ") + " em Ajustes → Transmissão" },
+    { nome: "Configurações", estado: configValida() ? "ok" : "falha", detalhe: configValida() ? "tudo válido" : "configuração inválida — confira em Ajustes" },
   ];
   const critica = itens.some((i) => i.estado === "falha");
   area.innerHTML = `<div class="cartao" style="margin-top:16px;max-width:480px">
