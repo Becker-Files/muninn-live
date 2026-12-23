@@ -131,7 +131,12 @@ function iconeMic(mudo) {
     ${mudo ? `<path d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>` : ""}
   </svg>`;
 }
-function micMudo() { return estado.semMic || S.mixer.microfone.mudo; }
+function cenaMutaMic(cena) { return cena === "pausa" || cena === "fim"; }
+function micMudo() {
+  // Pausa e Fim mutam de verdade, sem mexer na preferência salva:
+  // ao sair para uma cena normal, volta ao estado anterior.
+  return estado.semMic || S.mixer.microfone.mudo || cenaMutaMic(estado.cena);
+}
 function seloMic() {
   const mudo = micMudo();
   return `<div class="mic-selo${mudo ? " mudo" : ""}" title="Microfone ${mudo ? "mudo" : "aberto"}">${iconeMic(mudo)}<span>${mudo ? "mudo" : "mic aberto"}</span></div>`;
@@ -164,6 +169,7 @@ function trocarCena(cena) {
   if (estado.timerFim && cena !== "fim") { clearInterval(estado.timerFim); estado.timerFim = null; }
   if (cena !== "inicio") { estado.verifToken += 1; if (estado.timerVerif) { clearTimeout(estado.timerVerif); estado.timerVerif = null; } }
   estado.cena = cena;
+  aplicarMuteMic(); // Pausa/Fim: trilha do microfone desativada de verdade
   atualizarGanhosLive();
   fecharPainel();
   montarDock();
@@ -1531,7 +1537,7 @@ const PAINEIS = {
         <span class="nome">${nome}</span>
         <input type="range" min="0" max="100" value="${S.mixer[id].volume}" data-mixer="${id}">
         <span id="vol-${id}">${S.mixer[id].volume}%</span>
-        <button data-mudo="${id}" class="btn-mudo" aria-pressed="${S.mixer[id].mudo}">${id === "microfone" ? iconeMic(S.mixer[id].mudo) : ""}${S.mixer[id].mudo ? "Desmutar" : "Mutar"}</button>
+        <button data-mudo="${id}" class="btn-mudo" aria-pressed="${id === "microfone" ? micMudo() : S.mixer[id].mudo}">${id === "microfone" ? iconeMic(micMudo()) : ""}${(id === "microfone" ? micMudo() : S.mixer[id].mudo) ? "Desmutar" : "Mutar"}${id === "microfone" && cenaMutaMic(estado.cena) ? " (Pausa/Fim)" : ""}</button>
         <span class="medidor"><span class="medidor-preenchimento" data-medidor="${id}"></span></span>
         <span class="clip" data-clip="${id}"></span>
       </div>`).join("")}
