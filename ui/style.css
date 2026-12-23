@@ -297,3 +297,40 @@ body.transmitindo .btn-trocar-video{display:none}
 .resposta-muninn{font-size:15px;font-weight:700;color:#fff;margin-top:4px}
 .fila-item{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:3px 0;cursor:pointer}
 .fila-item:hover{color:var(--laranja)}
+
+/* Automação 2026-12-23: silêncio, corvo dos alertas, saúde do PC */
+#silencioMuninn{background:rgba(255,140,66,.12);color:var(--laranja);padding:8px 12px;font-weight:600;text-align:center;font-size:13px}
+#saudePc{font-variant-numeric:tabular-nums}
+#saudePc.saude-alerta{color:#fff;background:#b45309;border-color:#b45309;font-weight:700}
+#corvoAlerta{position:absolute;top:64px;left:0;width:150px;z-index:29;pointer-events:none;opacity:0}
+#corvoAlerta svg{width:100%;height:auto;overflow:visible;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55))}
+#corvoAlerta .corvo-corpo,#corvoAlerta .corvo-cauda,#corvoAlerta .corvo-asa{fill:#17121c;stroke:rgba(255,140,66,.85);stroke-width:2.5}
+#corvoAlerta .corvo-olho{fill:#ff8c42}
+#corvoAlerta .corvo-asa{transform-origin:-6px -8px}
+#corvoAlerta.voando{opacity:1;animation:corvo-voa 2.8s linear forwards}
+#corvoAlerta.voando .corvo-asa{animation:corvo-asa .18s ease-in-out infinite alternate}
+@keyframes corvo-voa{0%{transform:translate(-170px,10px)}25%{transform:translate(22vw,-8px)}55%{transform:translate(48vw,8px)}80%{transform:translate(68vw,-6px)}100%{transform:translate(88vw,4px);opacity:0}}
+@keyframes corvo-asa{from{transform:rotate(6deg)}to{transform:rotate(-24deg)}}
+@media (prefers-reduced-motion: reduce){
+  #corvoAlerta.voando{animation:corvo-parado 1.6s ease forwards}
+  #corvoAlerta.voando .corvo-asa{animation:none}
+  @keyframes corvo-parado{0%{transform:translate(38vw,0);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translate(38vw,0);opacity:0}}
+}
+#avisoPrivado{background:rgba(62,207,111,.14);color:#7ee2a3;padding:8px 12px;font-weight:600;font-size:13px;text-align:center}
+.termometro-1{color:#facc15;border-color:#facc15}
+.termometro-2{color:#fff;background:#ea580c;border-color:#ea580c;font-weight:700}
+.termometro-3{color:#fff;background:#dc2626;border-color:#dc2626;font-weight:800}
+.placar-suspeitos{position:absolute;left:14px;bottom:52px;z-index:16;background:rgba(20,16,13,.88);border:1px solid var(--laranja);border-radius:14px;padding:10px 14px;min-width:260px;max-width:46%}
+.placar-titulo{font-weight:800;font-size:13px;margin-bottom:6px}
+.placar-linha{display:grid;grid-template-columns:1fr 90px 44px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.placar-barra{height:10px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden;display:block}
+.placar-barra span{display:block;height:100%;background:linear-gradient(90deg,var(--accent,#ff6d00),var(--accent2,#ff1744));transition:width .4s}
+.placar-total{color:var(--muted);font-size:12px;margin-top:4px}
+.suspeitos-controles{position:absolute;left:14px;bottom:12px;z-index:16;display:flex;gap:6px}
+.suspeitos-controles button{background:rgba(20,16,13,.85);color:var(--laranja);font-size:12px;padding:5px 10px}
+.suspeitos-form{position:absolute;left:14px;bottom:52px;z-index:17;display:flex;gap:6px;background:rgba(20,16,13,.94);border:1px solid var(--borda);border-radius:12px;padding:10px}
+.suspeitos-form input{width:300px}
+.carta-muninn{margin-top:16px;border:2px solid var(--laranja);border-radius:18px;padding:16px;background:radial-gradient(circle at 15% 0,rgba(255,109,0,.28),rgba(20,16,13,.96) 55%)}
+.carta-topo{display:flex;gap:12px;align-items:center}
+.avatar-carta{width:56px;height:56px;flex:none}
+.carta-rotulo{color:var(--laranja);font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase}

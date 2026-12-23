@@ -7,6 +7,7 @@
 pub mod atualizacao;
 pub mod audio;
 pub mod captura;
+pub mod saude;
 pub mod transmissao;
 
 use muninn_core::{chat_kick, config::Config, doacoes, verificacao};
@@ -70,6 +71,7 @@ fn estado_nativo() -> Vec<String> {
         audio::estado().into(),
         transmissao::estado().into(),
         atualizacao::estado().into(),
+        saude::estado().into(),
     ]
 }
 
@@ -172,6 +174,11 @@ fn parar_voz_muninn() {
 }
 
 #[tauri::command]
+fn saude_pc() -> muninn_core::saude::LeituraPc {
+    saude::ler()
+}
+
+#[tauri::command]
 async fn parar_transmissao() -> transmissao::EstadoTransmissao {
     tauri::async_runtime::spawn_blocking(transmissao::parar)
         .await
@@ -199,7 +206,10 @@ pub fn run() {
             parar_transmissao,
             posicao_janela,
             iniciar_captura_react,
-            parar_captura_react
+            parar_captura_react,
+            iniciar_voz_muninn,
+            parar_voz_muninn,
+            saude_pc
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Muninn Live");

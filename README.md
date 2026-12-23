@@ -54,6 +54,16 @@ agora dentro do programa — não é mais esqueleto vazio.
   sorteio gratuito, banidos, histórico de lives, meta de seguidores
   do Instagram (nasce desligada) e alertas em faixa no topo
   (seguidor, inscrição, doação, raid).
+- **Automações (2026-12-23):** detector de silêncio (Muninn real
+  puxa assunto, sem voz sintética), volume inteligente (ducking de
+  React/Jogo/Pôquer quando ele ou a Muninn falam), boas-vindas pelo
+  nome 1x por live, respostas automáticas a perguntas repetidas
+  (editáveis no painel Chat), corvo voando nos alertas, saúde do PC
+  privada no topo (CPU/memória reais, alívio automático em degraus
+  sem travar), Carta da Muninn no resumo pós-live (baixar/
+  compartilhar imagem), Suspeitos do chat no React (votação por
+  nome/número, placar no palco e na transmissão) e termômetro do
+  chat privado com aviso de hora boa de pedir follow.
 - **Cortes:** gravação vertical 1080×1920 no quadro, marcador na
   tecla **C**, cortes prontos na aba, guias de zona morta.
 - **Doações Pix:** chave, copia e cola gerado, registro manual,

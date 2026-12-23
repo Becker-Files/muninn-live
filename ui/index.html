@@ -13,6 +13,7 @@
   <div class="marca"><span class="avatar-muninn avatar-mini" id="avatarTopo" title="Muninn"><img id="avatarTopoImg" alt="Muninn"><span class="barrinhas" aria-hidden="true"><i></i><i></i><i></i></span></span><strong>Muninn Live</strong>
     <span class="selo" id="seloEstado">fora do ar</span></div>
   <div class="topo-acoes">
+    <span id="saudePc" class="selo" title="Saúde do PC (só você vê, não vai pra live)">PC: medindo…</span>
     <span id="relogioLive" class="relogio"></span>
     <button id="btnLive" class="primario">Entrar ao vivo</button>
   </div>
@@ -23,13 +24,24 @@
     <div class="rotulo-palco">só isso aparece na live</div>
     <div id="palco"></div>
     <div id="alertaFaixa" class="oculto"></div>
+    <div id="corvoAlerta" aria-hidden="true"><svg viewBox="-110 -80 220 120" focusable="false">
+      <path class="corvo-cauda" d="M-52 6 L-98 26 L-88 2 L-100 -14 L-50 -8 Z"/>
+      <ellipse class="corvo-corpo" cx="0" cy="0" rx="58" ry="24" transform="rotate(-7)"/>
+      <path class="corvo-asa" d="M-6 -8 Q-44 -66 -92 -74 Q-54 -34 -20 0 Z"/>
+      <circle class="corvo-corpo" cx="52" cy="-16" r="21"/>
+      <path class="corvo-corpo" d="M68 -22 L102 -12 L68 -4 Z"/>
+      <circle class="corvo-olho" cx="58" cy="-20" r="4"/>
+    </svg></div>
   </section>
   <aside id="chatLateral">
     <div class="chat-cabecalho">
       <strong>Chat da Kick</strong>
+      <span id="termometroChat" class="selo termometro-0" title="Termômetro do chat: ritmo real de mensagens (só você vê)">chat frio</span>
       <span class="selo">só você vê · não aparece na live</span>
     </div>
     <div id="muninnAssumiu" class="oculto">Muninn assumiu o chat</div>
+    <div id="silencioMuninn" class="oculto"></div>
+    <div id="avisoPrivado" class="oculto"></div>
     <div id="chatMensagens"></div>
     <div id="filaMuninn" class="oculto"></div>
     <form id="chatForm">
@@ -51,6 +63,7 @@
 <nav id="dock" aria-label="Cenas e painéis"></nav>
 
 <script src="assets.js"></script>
+<script src="regras.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

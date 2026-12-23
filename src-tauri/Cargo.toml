@@ -1,6 +1,6 @@
 [package]
 name = "muninn-live"
-version = "0.3.4"
+version = "0.3.5"
 edition = "2021"
 description = "Muninn Live - estudio de streaming desktop (Rust + Tauri), foco Kick"
 

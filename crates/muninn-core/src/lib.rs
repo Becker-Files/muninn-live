@@ -20,6 +20,7 @@ pub mod doacoes;
 pub mod mesas;
 pub mod transmissao;
 pub mod mixer;
+pub mod saude;
 pub mod verificacao;
 
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
