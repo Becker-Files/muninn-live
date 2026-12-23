@@ -6,7 +6,7 @@
    Regra CoinPoker: nunca analisar mão ao vivo nem sugerir jogada. */
 
 const $ = (s) => document.querySelector(s);
-const inv = window.__TAURI__?.core?.invoke;
+const inv = window.__TAURI__?.core?.invoke || window.__TAURI_INTERNALS__?.invoke;
 
 const PADRAO = {
   config: {
@@ -256,11 +256,11 @@ function caixaWebcam() {
     <div class="webcam-caixa" style="width:100%;aspect-ratio:16/9">
       ${estado.streamCamera ? `<video data-stream="camera" autoplay muted playsinline${o.espelhar ? ' style="transform:scaleX(-1)"' : ""}></video>`
         : `<div class="sem-camera"><img src="${MUNINN_LOGO}" alt=""><span>Câmera desligada</span><button data-acao="camera">Ligar câmera</button></div>`}
+      <span class="etiqueta-canal"><span class="ponto-online"></span>${esc(o.nome_canal)}
+        <span class="mic-selo${mudo ? " mudo" : ""}" title="Microfone ${mudo ? "mudo" : "aberto"}">${iconeMic(mudo)}<span>${mudo ? "mudo" : "mic aberto"}</span></span>
+      </span>
       <div class="webcam-linha-inferior">
         ${o.mostrar_insta ? `<span class="insta-selo"><span class="ig">◎</span> @${esc(S.config.instagram)}</span>` : ""}
-        <span class="etiqueta-canal"><span class="ponto-online"></span>${esc(o.nome_canal)}
-          <span class="mic-selo${mudo ? " mudo" : ""}" title="Microfone ${mudo ? "mudo" : "aberto"}">${iconeMic(mudo)}<span>${mudo ? "mudo" : "mic aberto"}</span></span>
-        </span>
       </div>
     </div>
     <div class="meta-compacta${S.config.meta_ligada ? "" : " oculto"}" style="width:100%">
@@ -666,9 +666,9 @@ async function verificarEComecar() {
     { nome: "Chat da Kick", estado: "aviso", detalhe: "chat real ainda não conectado (fase nativa)" },
     { nome: "Transmissão Kick", estado: transOk ? "ok" : "falha",
       detalhe: transOk ? "chave no cofre e motor prontos — transmite sem OBS"
-        : !trans ? "motor de transmissão não respondeu"
-        : !trans.chave_guardada ? "falta guardar a chave em Ajustes → Transmissão"
-        : "falta baixar o motor em Ajustes → Transmissão" },
+        : !trans ? "não consegui falar com o programa — feche e abra de novo; depois confira em Ajustes → Transmissão"
+        : [!trans.chave_guardada && "guardar a chave", !trans.ffmpeg_pronto && "baixar o motor"].filter(Boolean).join(" e ")
+          .replace(/^/, "falta ") + " em Ajustes → Transmissão" },
     { nome: "Título e categoria", estado: "aviso", detalhe: "defina no painel da Kick antes de começar" },
     { nome: "Configurações", estado: "ok", detalhe: "tudo válido" },
   ];
@@ -678,6 +678,7 @@ async function verificarEComecar() {
     ${itens.map((i) => `<div class="item-check"><span>${i.nome}</span><span class="${i.estado}">${esc(i.detalhe)}</span></div>`).join("")}
     ${critica
       ? `<p class="falha">Problema crítico — largada segurada.</p>
+         ${!transOk ? `<button data-verif="ajustes" class="primario">Abrir Ajustes → Transmissão</button>` : ""}
          <button data-verif="refazer">Corrigir e refazer</button>
          <button data-verif="mesmo-assim">Começar mesmo assim (teste, sem transmitir)</button>`
       : `<p class="ok">Tudo certo. Indo para a cena Câmera em <strong id="contaVerif">3</strong>…</p>
@@ -686,6 +687,7 @@ async function verificarEComecar() {
   </div>`;
   area.querySelectorAll("[data-verif]").forEach((b) => b.addEventListener("click", () => {
     clearTimeout(estado.timerVerif); estado.timerVerif = null;
+    if (b.dataset.verif === "ajustes") abrirPainel("ajustes");
     if (b.dataset.verif === "refazer") verificarEComecar();
     if (b.dataset.verif === "mesmo-assim") { entrarAoVivo(true); trocarCena("camera"); }
     if (b.dataset.verif === "agora") { entrarAoVivo(false); trocarCena("camera"); }
@@ -961,26 +963,27 @@ function desenharWebcamLive(ctx, x, y, w, u) {
   ctx.strokeStyle = o.accent; ctx.lineWidth = 3 * u;
   ctx.shadowColor = o.accent + "66"; ctx.shadowBlur = 24 * u;
   rr(ctx, x, y, w, h, o.radius * u); ctx.stroke(); ctx.shadowBlur = 0;
-  // selo Instagram + etiqueta do canal/mic embaixo, dentro da webcam
-  let bx = x + 12 * u;
-  const by = y + h - 44 * u;
+  // @ inteiro embaixo, à esquerda; etiqueta do canal/mic discreta no
+  // topo direito, sem tampar o rosto nem sobrepor o Instagram.
   if (o.mostrar_insta) {
     const rotulo = `◎ @${S.config.instagram}`;
     ctx.font = `800 ${23 * u}px system-ui`;
     const tw = ctx.measureText(rotulo).width + 24 * u;
+    const bx = x + 12 * u, by = y + h - 44 * u;
     const grad = ctx.createLinearGradient(bx, by, bx + tw, by);
     grad.addColorStop(0, "#833ab4"); grad.addColorStop(0.55, "#fd1d1d"); grad.addColorStop(1, "#fcb045");
     ctx.fillStyle = grad; rr(ctx, bx, by, tw, 34 * u, 17 * u); ctx.fill();
     ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(rotulo, bx + 12 * u, by + 25 * u);
-    bx += tw + 8 * u;
   }
   const mudo = micMudo();
-  const etiqueta = `● ${o.nome_canal} ${mudo ? "· mudo" : "· mic aberto"}`;
-  ctx.font = `700 ${25 * u}px system-ui`;
-  const ew = ctx.measureText(etiqueta).width + 24 * u;
-  ctx.fillStyle = "rgba(0,0,0,0.6)"; rr(ctx, bx, by, Math.min(ew, x + w - bx - 8 * u), 34 * u, 8 * u); ctx.fill();
-  ctx.fillStyle = mudo ? "#fb7185" : "#34d399"; ctx.textAlign = "left";
-  ctx.fillText(textoCortado(ctx, etiqueta, x + w - bx - 32 * u), bx + 12 * u, by + 25 * u);
+  const etiqueta = `${mudo ? "🔇" : "🎤"} ${o.nome_canal} · ${mudo ? "mudo" : "mic aberto"}`;
+  ctx.font = `700 ${20 * u}px system-ui`;
+  const ew = ctx.measureText(etiqueta).width + 22 * u;
+  const ex = x + w - ew - 10 * u, ey = y + 10 * u;
+  ctx.fillStyle = mudo ? "rgba(190,40,40,0.75)" : "rgba(0,0,0,0.55)";
+  rr(ctx, ex, ey, ew, 30 * u, 15 * u); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+  ctx.fillText(etiqueta, ex + 11 * u, ey + 21 * u);
   ctx.restore();
   return h;
 }
@@ -1011,6 +1014,28 @@ function desenharAvatarLive(ctx, x, y, tamanho, u) {
   ctx.strokeStyle = o.accent; ctx.lineWidth = 3 * u;
   ctx.beginPath(); ctx.arc(x + tamanho / 2, y + tamanho / 2, tamanho / 2 - 1.5 * u, 0, 7); ctx.stroke();
 }
+/* Título grande do Início/Fim: quebra em linhas e encolhe a fonte
+   até caber inteiro na área — nunca corta no topo nem nas laterais. */
+function desenharTituloGrande(ctx, texto, x, yTopo, maxW, fonteMax) {
+  const palavras = String(texto).split(/\s+/).filter(Boolean);
+  for (let fonte = fonteMax; fonte >= 30; fonte -= 4) {
+    ctx.font = `800 ${fonte}px system-ui`;
+    const linhas = [];
+    let atual = "";
+    for (const palavra of palavras) {
+      const tentativa = atual ? `${atual} ${palavra}` : palavra;
+      if (ctx.measureText(tentativa).width <= maxW || !atual) atual = tentativa;
+      else { linhas.push(atual); atual = palavra; }
+    }
+    if (atual) linhas.push(atual);
+    if (linhas.length <= 3 && linhas.every((l) => ctx.measureText(l).width <= maxW)) {
+      linhas.forEach((l, i) => ctx.fillText(l, x, yTopo + fonte * (i + 0.85) * 1.12));
+      return;
+    }
+  }
+  ctx.font = `800 30px system-ui`;
+  ctx.fillText(textoCortado(ctx, texto, maxW), x, yTopo + 30);
+}
 function desenharPalcoLive(ctx, W, H) {
   const u = W / 1920;
   const o = S.config.overlay;
@@ -1026,8 +1051,8 @@ function desenharPalcoLive(ctx, W, H) {
   if (c === "inicio" || c === "fim") {
     if (imgFullLive.complete) ctx.drawImage(imgFullLive, -60 * u, H * 0.09, H * 0.86, H * 0.86);
     ctx.fillStyle = "#fff"; ctx.textAlign = "left";
-    ctx.font = `800 ${100 * u * Math.min(o.titulo_escala, 1.2)}px system-ui`;
-    ctx.fillText(textoCortado(ctx, c === "inicio" ? S.config.frase_inicio : S.config.frase_fim, W * 0.62), W * 0.33, H * 0.46);
+    desenharTituloGrande(ctx, c === "inicio" ? S.config.frase_inicio : S.config.frase_fim,
+      W * 0.33, H * 0.30, W * 0.62, 92 * u * Math.min(o.titulo_escala, 1.2));
     ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.font = `600 ${42 * u}px system-ui`;
     ctx.fillText(textoCortado(ctx, c === "inicio" ? o.subtitulo : "Segue o canal pra não perder a próxima", W * 0.62), W * 0.33, H * 0.54);
     ctx.fillStyle = "rgba(255,255,255,0.15)"; rr(ctx, W * 0.33, H * 0.58, 280 * u, 10 * u, 5 * u); ctx.fill();

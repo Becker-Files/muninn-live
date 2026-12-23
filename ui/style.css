@@ -270,3 +270,21 @@ body[data-fonte="mono"] .titulo-overlay { font-family: "JetBrains Mono", monospa
   .coluna-direita, .coluna-jogo { display: none; }
   .cena-jogo { display: flex; }
 }
+
+/* Etiquetas da webcam: @ inteiro embaixo à esquerda; estado do canal/mic
+   discreto no topo direito, sem tampar o rosto nem sobrepor o Instagram */
+.webcam-linha-inferior { max-width: calc(100% - 16px); }
+.webcam-caixa .insta-selo { flex: none; max-width: 100%; overflow: visible; }
+.etiqueta-canal { position: absolute; top: 3%; right: 3%; z-index: 6;
+  font-size: 11px; padding: 2px 8px; gap: 4px; border-radius: 999px; opacity: .94; }
+.etiqueta-canal .mic-selo { font-size: 11px; gap: 3px; }
+.etiqueta-canal .mic-icone { width: 13px; height: 13px; }
+.etiqueta-canal .ponto-online { width: 6px; height: 6px; }
+
+/* Início/Fim: título gigante cabe inteiro, sem cortar no topo */
+.cena-inicio { padding: 3% 2%; box-sizing: border-box; min-height: 0; }
+.inicio-texto { min-width: 0; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+.inicio-texto::-webkit-scrollbar { display: none; }
+.frase-grande { font-size: calc(clamp(26px, 4vw, 60px) * var(--titulo-escala));
+  line-height: 1.15; padding-top: .1em; overflow-wrap: break-word; }
+.pausa-volto { font-size: calc(clamp(30px, 4.4vw, 72px) * var(--titulo-escala)); line-height: 1.12; padding-top: .1em; }
