@@ -1,0 +1,6 @@
+{
+  "versao": "0.3.5",
+  "url_download": "https://github.com/Becker-Files/muninn-live/releases/download/release-0.3.5/MuninnLive_0.3.5_x64-setup.exe",
+  "notas": "Correções anti-travamento/CPU/memória, React por link na live, canal Muninn, sons de alerta, Pausa/Fim mutando e 9 automações novas.",
+  "sha256": "5c2df87eb37627c5f1b6605ecc94f2e01cbf560f526cfdcdc79c2c95d187da61"
+}
