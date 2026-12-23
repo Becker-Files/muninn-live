@@ -1,6 +1,6 @@
 # Muninn Live (Rust)
 
-Estúdio de live do Muninn: pôquer (Spin & Go / satélites), jogo, react e
+Estúdio de live do Muninn: pôquer (Spin & Go), jogo, react e
 vibe code, transmitindo para a **Kick**, com cortes automáticos para o
 **Instagram** (@becker.files).
 
@@ -61,3 +61,6 @@ prontos. Meta de seguidores do Instagram nasce desligada.
 Requer Rust stable + Node. `npm install && npm run tauri dev`.
 Testes: `cargo test --manifest-path src-tauri/Cargo.toml`.
 Nenhuma credencial fica no código nem no repositório.
+
+Nota visual: ícone do Instagram segue o padrão alaranjado da dock,
+igual ao resto dos ícones. Sem modos/referências a satélites.
