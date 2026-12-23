@@ -11,6 +11,7 @@
 
 pub mod alertas;
 pub mod atualizacao;
+pub mod captura_react;
 pub mod chat_kick;
 pub mod comunidade;
 pub mod config;

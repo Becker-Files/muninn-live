@@ -129,6 +129,29 @@ fn enviar_pedaco_transmissao(dados_base64: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn posicao_janela(window: tauri::WebviewWindow) -> Result<(i32, i32, f64), String> {
+    let pos = window.inner_position().map_err(|e| e.to_string())?;
+    let escala = window.scale_factor().map_err(|e| e.to_string())?;
+    Ok((pos.x, pos.y, escala))
+}
+
+#[tauri::command]
+fn iniciar_captura_react(
+    app: tauri::AppHandle,
+    x: i32,
+    y: i32,
+    largura: u32,
+    altura: u32,
+) -> Result<String, String> {
+    captura::iniciar(app, x, y, largura, altura)
+}
+
+#[tauri::command]
+fn parar_captura_react() {
+    captura::parar();
+}
+
+#[tauri::command]
 async fn parar_transmissao() -> transmissao::EstadoTransmissao {
     tauri::async_runtime::spawn_blocking(transmissao::parar)
         .await
@@ -153,7 +176,10 @@ pub fn run() {
             baixar_atualizacao,
             iniciar_transmissao,
             enviar_pedaco_transmissao,
-            parar_transmissao
+            parar_transmissao,
+            posicao_janela,
+            iniciar_captura_react,
+            parar_captura_react
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Muninn Live");

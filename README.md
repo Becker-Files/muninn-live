@@ -64,8 +64,12 @@ agora dentro do programa — não é mais esqueleto vazio.
 - Chat real da Kick conectado. A transmissão nativa está
   implementada, mas ainda precisa do teste real no PC: guardar a
   chave, baixar o motor, entrar ao vivo e confirmar na Kick.
-  Vídeo do React por link (iframe) não entra na composição: para
-  transmitir o React, use **Capturar aba** (o aviso aparece na cena).
+  Vídeo do React por link (iframe) entra na live por captura nativa
+  da região da janela (FFmpeg gdigrab, sem seletor de aba) + áudio
+  por loopback do Windows no canal React do mixer — implementado na
+  0.3.1, aguardando o teste real no PC (janela na frente durante o
+  React; se outra janela cobrir o vídeo, a captura pega o que está
+  por cima).
 - Captura nativa das janelas do cliente de pôquer (mesas reais,
   mouse sobre a mesa, mesa pedindo ação) — hoje câmera/tela vêm do
   WebView2 e as mesas são exemplo até capturar a tela.

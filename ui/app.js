@@ -61,6 +61,7 @@ const estado = {
   estadoTransmissao: null, gravadorLive: null, canvasLive: null,
   audioCtx: null, analisadores: {}, ganhosLive: null, filaEnvio: Promise.resolve(),
   medidoresAtivos: false,
+  reactQuadro: null, reactCapturaAssinatura: "", reactAudioProximo: 0, reactIframe: null,
 };
 
 const CENAS_DOCK = [
@@ -371,9 +372,9 @@ function renderCena() {
            <input id="reactUrl" type="text" placeholder="link do YouTube/Vimeo" value="${esc(S.config.react_url)}" style="width:320px">
            <button data-acao="react-link">Abrir link</button>
            <button data-acao="captura">Capturar aba</button></div>`
-      : `${embed || `<video data-stream="tela" autoplay muted playsinline></video>`}
+      : `${embed ? `<div class="react-espaco"></div>` : `<video data-stream="tela" autoplay muted playsinline></video>`}
          <button class="btn-trocar-video" data-acao="react-trocar" title="Trocar o vídeo do react">Trocar vídeo</button>
-         ${embed && !estado.streamTela ? `<span class="aviso-react-transmissao">para o vídeo sair na live, use Capturar aba</span>` : ""}`;
+        `;
     palco.innerHTML = `<div class="cena cena-live">${faixaTopo(`<span class="pill-icone">▷</span> REACT`)}
       <div class="cena-corpo"><div class="tela-grande">${conteudo}</div>${colunaDireita()}</div></div>`;
   } else if (c === "insta") {
@@ -384,15 +385,60 @@ function renderCena() {
   ligarAcoesPalco();
   anexarStreams();
   atualizarAvatarFalando();
+  requestAnimationFrame(() => { posicionarPlayerReact(); sincronizarCapturaReact(); });
 }
 
 function embedReact(url) {
   if (!url) return null;
   let m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
-  if (m) return `<iframe src="https://www.youtube.com/embed/${m[1]}" allowfullscreen></iframe>`;
+  if (m) return `https://www.youtube.com/embed/${m[1]}`;
   m = url.match(/vimeo\.com\/(\d+)/);
-  if (m) return `<iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen></iframe>`;
+  if (m) return `https://player.vimeo.com/video/${m[1]}`;
   return null;
+}
+
+/* Player do React fixo fora do palco: recriar ou mover o iframe no
+   DOM recarrega o vídeo (parava/voltava ao início ao abrir painel
+   ou trocar de cena). Então ele nasce uma vez, fica posicionado
+   sobre a área do React e só é escondido (sem sair do DOM) nas
+   outras cenas — o vídeo continua tocando. */
+function posicionarPlayerReact() {
+  const src = embedReact(S.config.react_url);
+  let holder = $("#reactPlayer");
+  if (!src || estado.streamTela) {
+    if (holder) { holder.remove(); estado.reactIframe = null; }
+    return;
+  }
+  if (!holder) {
+    holder = document.createElement("div");
+    holder.id = "reactPlayer";
+    holder.style.cssText = "position:fixed;z-index:5;left:-10000px;top:0;width:640px;height:360px;opacity:0;pointer-events:none;border-radius:16px;overflow:hidden;background:#000";
+    document.body.appendChild(holder);
+  }
+  if (!estado.reactIframe || estado.reactIframe.src !== src) {
+    holder.innerHTML = "";
+    const iframe = document.createElement("iframe");
+    iframe.src = src;
+    iframe.allowFullscreen = true;
+    iframe.style.cssText = "width:100%;height:100%;border:0;display:block";
+    holder.appendChild(iframe);
+    estado.reactIframe = iframe;
+  }
+  const area = estado.cena === "react" && !estado.reactMostrarForm
+    ? document.querySelector(".tela-grande") : null;
+  if (area) {
+    const r = area.getBoundingClientRect();
+    holder.style.left = `${r.left}px`;
+    holder.style.top = `${r.top}px`;
+    holder.style.width = `${r.width}px`;
+    holder.style.height = `${r.height}px`;
+    holder.style.opacity = "1";
+    holder.style.pointerEvents = "auto";
+  } else {
+    holder.style.left = "-10000px";
+    holder.style.opacity = "0";
+    holder.style.pointerEvents = "none";
+  }
 }
 
 function ligarAcoesPalco() {
@@ -1141,11 +1187,13 @@ function desenharPalcoLive(ctx, W, H) {
       conteudoX = pad + minisW + gap; conteudoW = colX - gap - conteudoX;
     }
     ctx.fillStyle = "rgba(0,0,0,0.7)"; rr(ctx, conteudoX, corpoY, conteudoW, corpoH, 16 * u); ctx.fill();
-    if (!desenharVideoContain(ctx, tela, conteudoX, corpoY, conteudoW, corpoH)) {
+    const quadroReact = c === "react" && !estado.streamTela ? estado.reactQuadro : null;
+    const desenhouConteudo = quadroReact
+      ? desenharImagemContain(ctx, quadroReact, conteudoX, corpoY, conteudoW, corpoH)
+      : desenharVideoContain(ctx, tela, conteudoX, corpoY, conteudoW, corpoH);
+    if (!desenhouConteudo) {
       ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.font = `800 ${44 * u}px system-ui`; ctx.textAlign = "center";
-      const placeholder = c === "react" && S.config.react_url
-        ? "vídeo por link não entra na transmissão — use Capturar aba"
-        : { jogo: "Bora jogar o quê?", react: "Bora reagir a quê?", vibecode: "O que a gente constrói hoje?", poker: `Mesa ${estado.mesaFoco + 1} em foco` }[c] || "";
+      const placeholder = { jogo: "Bora jogar o quê?", react: "Bora reagir a quê?", vibecode: "O que a gente constrói hoje?", poker: `Mesa ${estado.mesaFoco + 1} em foco` }[c] || "";
       ctx.fillText(textoCortado(ctx, placeholder, conteudoW - 60 * u), conteudoX + conteudoW / 2, corpoY + corpoH / 2);
     }
     ctx.strokeStyle = o.accent + "99"; ctx.lineWidth = 3 * u;
@@ -1173,6 +1221,105 @@ function pedacoParaBase64(buffer) {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
 }
+function desenharImagemContain(ctx, img, x, y, w, h) {
+  if (!img || !img.naturalWidth) return false;
+  const escala = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+  const vw = img.naturalWidth * escala, vh = img.naturalHeight * escala;
+  ctx.save(); rr(ctx, x, y, w, h, 16); ctx.clip();
+  ctx.drawImage(img, x + (w - vw) / 2, y + (h - vh) / 2, vw, vh);
+  ctx.restore();
+  return true;
+}
+
+/* Captura nativa do React por link: o iframe é de outra origem e o
+   canvas não lê os pixels dele, então o Rust captura a região da
+   janela onde o vídeo está (sem seletor de aba) e manda os quadros
+   para cá; o áudio vem do loopback do Windows para o canal React
+   do mixer. Liga só com live transmitindo + cena React + vídeo por
+   link; desliga ao sair da cena ou encerrar. */
+let ouvintesReactLigados = false;
+function ligarOuvintesReact() {
+  if (ouvintesReactLigados || !window.__TAURI__?.event?.listen) return;
+  ouvintesReactLigados = true;
+  const ouvir = window.__TAURI__.event.listen;
+  ouvir("react-quadro", (ev) => {
+    const img = new Image();
+    img.onload = () => { estado.reactQuadro = img; };
+    img.src = `data:image/jpeg;base64,${ev.payload}`;
+  });
+  ouvir("react-audio", (ev) => {
+    if (!estado.reactCapturaAssinatura || !estado.audioCtx || !estado.ganhosLive) return;
+    try {
+      const { dados_base64, taxa, canais } = ev.payload;
+      const bin = atob(dados_base64);
+      const amostras = new Int16Array(bin.length / 2);
+      for (let i = 0; i < amostras.length; i++) {
+        amostras[i] = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8);
+      }
+      const quadros = Math.floor(amostras.length / canais);
+      const buffer = estado.audioCtx.createBuffer(canais, quadros, taxa);
+      for (let c = 0; c < canais; c++) {
+        const canal = buffer.getChannelData(c);
+        for (let i = 0; i < quadros; i++) canal[i] = amostras[i * canais + c] / 32768;
+      }
+      const fonte = estado.audioCtx.createBufferSource();
+      fonte.buffer = buffer;
+      fonte.connect(estado.ganhosLive.tela);
+      if (!estado.analisadores.tela) {
+        const analisador = estado.audioCtx.createAnalyser();
+        analisador.fftSize = 2048;
+        estado.analisadores.tela = analisador;
+      }
+      fonte.connect(estado.analisadores.tela);
+      const agora = estado.audioCtx.currentTime;
+      const inicio = Math.max(agora + 0.08, estado.reactAudioProximo || 0);
+      if (inicio > agora + 1) estado.reactAudioProximo = agora + 0.08;
+      const quando = Math.max(agora + 0.08, estado.reactAudioProximo || 0);
+      fonte.start(quando);
+      estado.reactAudioProximo = quando + buffer.duration;
+    } catch { /* pedaço de áudio inválido: ignora */ }
+  });
+  ouvir("react-captura-erro", (ev) => {
+    estado.reactCapturaAssinatura = "";
+    mensagemSistema(String(ev.payload));
+  });
+}
+async function sincronizarCapturaReact() {
+  if (!inv) return;
+  ligarOuvintesReact();
+  const iframe = estado.cena === "react" && !estado.streamTela && !estado.reactMostrarForm
+    ? estado.reactIframe : null;
+  if (!estado.transmitindo || !iframe) {
+    if (estado.reactCapturaAssinatura) {
+      estado.reactCapturaAssinatura = "";
+      estado.reactQuadro = null;
+      inv("parar_captura_react").catch(() => {});
+    }
+    return;
+  }
+  try {
+    const [janX, janY, escala] = await inv("posicao_janela");
+    const r = iframe.getBoundingClientRect();
+    const x = Math.round(janX + r.left * escala);
+    const y = Math.round(janY + r.top * escala);
+    const largura = Math.round(r.width * escala);
+    const altura = Math.round(r.height * escala);
+    const assinatura = `${x},${y},${largura}x${altura}`;
+    if (assinatura === estado.reactCapturaAssinatura) return;
+    estado.reactCapturaAssinatura = assinatura;
+    estado.reactAudioProximo = 0;
+    await inv("iniciar_captura_react", { x, y, largura, altura });
+  } catch (e) {
+    estado.reactCapturaAssinatura = "";
+    mensagemSistema(`Não consegui capturar o vídeo do React para a live: ${e}`);
+  }
+}
+let timerResizeReact = null;
+window.addEventListener("resize", () => {
+  clearTimeout(timerResizeReact);
+  timerResizeReact = setTimeout(() => { posicionarPlayerReact(); sincronizarCapturaReact(); }, 400);
+});
+
 async function iniciarTransmissao() {
   if (estado.transmitindo) return { ok: true };
   if (!inv) return { ok: false, motivo: "fora do programa desktop" };
@@ -1214,12 +1361,16 @@ async function iniciarTransmissao() {
   };
   gravador.start(250);
   estado.transmitindo = true;
+  document.body.classList.add("transmitindo");
+  sincronizarCapturaReact();
   atualizarGanhosLive();
   return { ok: true };
 }
 async function pararTransmissao() {
   const estava = estado.transmitindo;
   estado.transmitindo = false;
+  document.body.classList.remove("transmitindo");
+  sincronizarCapturaReact();
   if (estado.timerDesenhoLive) { clearInterval(estado.timerDesenhoLive); estado.timerDesenhoLive = null; }
   if (estado.gravadorLive && estado.gravadorLive.state !== "inactive") {
     try { estado.gravadorLive.stop(); } catch { /* já parou */ }

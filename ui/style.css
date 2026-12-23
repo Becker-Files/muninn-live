@@ -139,7 +139,7 @@ input[type=range]{accent-color:var(--laranja);flex:1}
 .mic-selo.mudo{color:#fff;background:rgba(190,40,40,.75)}
 .btn-mudo{display:inline-flex;align-items:center;gap:6px;color:var(--laranja)}
 .btn-mudo .mic-icone{width:17px;height:17px}
-.btn-trocar-video{position:absolute;top:10px;left:10px;z-index:7;background:rgba(20,16,13,.85);color:var(--laranja);font-size:12px;padding:5px 10px}
+.btn-trocar-video{position:absolute;top:10px;left:10px;z-index:15;background:rgba(20,16,13,.85);color:var(--laranja);font-size:12px;padding:5px 10px}
 
 /* ===== Overlay igual ao da versão web (tema Fogo salvo) ===== */
 :root { --accent: #ff6d00; --accent2: #ff1744; --ov-opacity: .92; --ov-radius: 14px; --titulo-escala: 1; }
@@ -207,7 +207,6 @@ body[data-fonte="mono"] .titulo-overlay { font-family: "JetBrains Mono", monospa
 .tela-grande, .mesa-foco { background: rgba(0,0,0,.7); border: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 16px; }
 .mesa-mini { background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.22); border-radius: 12px; position: relative; }
 .mesa-etiqueta { background: rgba(0,0,0,.65); color: #fff; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
-.aviso-react-transmissao { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.75); color: #ffd9a8;
   font-size: 12px; font-weight: 700; border-radius: 8px; padding: 5px 10px; }
 .cena-inicio { align-items: center; }
 .muninn-gigante-img { height: 92%; max-width: 34%; object-fit: contain; align-self: flex-end; margin-left: -3%; filter: drop-shadow(0 12px 28px rgba(0,0,0,.55)); }
@@ -288,3 +287,5 @@ body[data-fonte="mono"] .titulo-overlay { font-family: "JetBrains Mono", monospa
 .frase-grande { font-size: calc(clamp(26px, 4vw, 60px) * var(--titulo-escala));
   line-height: 1.15; padding-top: .1em; overflow-wrap: break-word; }
 .pausa-volto { font-size: calc(clamp(30px, 4.4vw, 72px) * var(--titulo-escala)); line-height: 1.12; padding-top: .1em; }
+/* botão de trocar vídeo não entra na captura do React durante a live */
+body.transmitindo .btn-trocar-video{display:none}
