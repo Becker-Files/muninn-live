@@ -26,11 +26,11 @@ const PADRAO = {
     perfis_overlay: [],
   },
   mixer: {
-    microfone: { volume: 100, mudo: false }, react: { volume: 70, mudo: false },
+    microfone: { volume: 100, mudo: false }, muninn: { volume: 90, mudo: false }, react: { volume: 70, mudo: false },
     jogo: { volume: 60, mudo: false }, poker: { volume: 27, mudo: false },
     saida_live: { volume: 100, mudo: false },
   },
-  alertas: { seguidor: true, inscricao: true, doacao: true, raid: true, som: true },
+  alertas: { seguidor: true, inscricao: true, doacao: true, raid: true, som: true, volume_som: 70 },
   doacoes: [], pessoas: {}, banidos: [], historico: [], cortes: [],
 };
 let S = carregar();
@@ -43,7 +43,7 @@ function carregar() {
       cortes: (bruto.cortes || []).map(({ url, ...c }) => c),
       config: { ...PADRAO.config, ...(bruto.config || {}),
         overlay: { ...PADRAO.config.overlay, ...((bruto.config || {}).overlay || {}) } },
-      mixer: { ...structuredClone(PADRAO.mixer), ...(bruto.mixer || {}) },
+      mixer: Object.fromEntries(Object.entries(PADRAO.mixer).map(([k, v]) => [k, { ...v, ...((bruto.mixer || {})[k] || {}) }])),
       alertas: { ...PADRAO.alertas, ...(bruto.alertas || {}) },
     };
   } catch { return structuredClone(PADRAO); }
@@ -62,6 +62,7 @@ const estado = {
   audioCtx: null, analisadores: {}, ganhosLive: null, filaEnvio: Promise.resolve(),
   medidoresAtivos: false,
   reactQuadro: null, reactCapturaAssinatura: "", reactAudioProximo: 0, reactIframe: null,
+  respostaMuninn: null, muninnNivelAte: 0, muninnAudioProximo: 0, vozMuninnAtiva: false,
 };
 
 const CENAS_DOCK = [
@@ -177,10 +178,12 @@ function abrirPainel(id) {
   $("#painelTitulo").textContent = CENAS_DOCK.find((i) => i.id === id)?.rotulo || id;
   montarDock();
   PAINEIS[id]?.();
+  sincronizarVozMuninn();
 }
 function fecharPainel() {
   estado.medidoresAtivos = false;
   estado.painel = null;
+  sincronizarVozMuninn();
   $("#painel").classList.add("oculto");
   montarDock();
 }
@@ -212,14 +215,31 @@ async function ligarCamera() {
   aplicarMuteMic(); garantirAudio();
   return true;
 }
-async function ligarCaptura() {
-  if (estado.streamTela) return true;
+async function ligarCaptura(trocar = false) {
+  if (estado.streamTela && !trocar) return true;
   try {
-    estado.streamTela = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-    estado.streamTela.getVideoTracks()[0]?.addEventListener("ended", () => { estado.streamTela = null; renderCena(); });
+    // Pega a nova captura ANTES de soltar a antiga: trocar de
+    // janela/tela nunca derruba webcam, microfone nem o React.
+    const nova = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    const antiga = estado.streamTela;
+    estado.streamTela = nova;
+    nova.getVideoTracks()[0]?.addEventListener("ended", () => {
+      if (estado.streamTela === nova) { estado.streamTela = null; renderCena(); }
+    });
+    antiga?.getTracks().forEach((t) => t.stop());
     garantirAudio();
     return true;
   } catch { return false; }
+}
+function pararCaptura() {
+  estado.streamTela?.getTracks().forEach((t) => t.stop());
+  estado.streamTela = null;
+  renderCena();
+}
+function botoesCaptura() {
+  return estado.streamTela ? `<span class="botoes-captura">
+    <button data-acao="captura-trocar" title="Trocar a janela/tela capturada (webcam continua)">Trocar captura</button>
+    <button data-acao="captura-parar" title="Parar a captura">Parar</button></span>` : "";
 }
 function anexarStreams() {
   document.querySelectorAll("video[data-stream=camera]").forEach((v) => { if (estado.streamCamera) v.srcObject = estado.streamCamera; });
@@ -229,7 +249,7 @@ function anexarStreams() {
    quem fala é a Muninn real. O estado "falando" acende no agradecimento/
    alerta e enquanto ela assume o chat (Sem mic/Pausa). */
 function muninnFalandoAgora() {
-  return Date.now() < estado.falandoAte || estado.semMic || estado.cena === "pausa";
+  return Date.now() < estado.falandoAte || Date.now() < estado.muninnNivelAte || estado.semMic || estado.cena === "pausa";
 }
 function avatarMuninn(classeExtra = "") {
   return `<div class="avatar-muninn ${classeExtra}${muninnFalandoAgora() ? " falando" : ""}" title="Muninn" aria-label="Muninn"><img src="${MUNINN_LOGO}" alt="Muninn"><span class="barrinhas" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
@@ -286,12 +306,27 @@ function chatMini() {
     <div class="chat-mini-msgs">${ultimas.map((m) => `<div><strong class="${m.autor === "Muninn Live" ? "nome-muninn" : "nome-chat"}">${esc(m.autor)}</strong> ${esc(m.texto)}</div>`).join("") || "<div class='chat-vazio'>Os comentários aparecem aqui, alinhados com a webcam.</div>"}</div>
   </div>`;
 }
+function cartaoRespostaMuninn() {
+  const r = estado.respostaMuninn;
+  if (!r || Date.now() > r.ate) return "";
+  return `<div class="cartao-resposta-muninn">
+    ${avatarMuninn("avatar-resposta")}
+    <div class="resposta-textos">
+      <div class="resposta-pergunta"><strong>${esc(r.autor)}</strong> perguntou: ${esc(r.pergunta)}</div>
+      <div class="resposta-muninn">${esc(r.resposta)}</div>
+    </div></div>`;
+}
+function mostrarRespostaMuninn(autor, pergunta, resposta) {
+  estado.respostaMuninn = { autor, pergunta, resposta, ate: Date.now() + 30000 };
+  estado.falandoAte = Date.now() + 8000;
+  renderCena();
+}
 function colunaDireita() {
-  return `<div class="coluna-direita">${caixaWebcam()}${chatMini()}</div>`;
+  return `<div class="coluna-direita">${caixaWebcam()}${chatMini()}${cartaoRespostaMuninn()}</div>`;
 }
 function telaGrande(rotulo) {
   return `<div class="tela-grande">
-    ${estado.streamTela ? `<video data-stream="tela" autoplay muted playsinline></video>`
+    ${estado.streamTela ? `<video data-stream="tela" autoplay muted playsinline></video>${botoesCaptura()}`
       : `<div>${esc(rotulo)}<br><br><button data-acao="captura">Capturar tela/janela</button></div>`}
   </div>`;
 }
@@ -356,7 +391,7 @@ function renderCena() {
       <div class="cena-corpo">
       <div class="mesas-coluna">${minis}</div>
       <div class="mesa-foco">${estado.streamTela
-        ? `<video data-stream="tela" autoplay muted playsinline style="width:100%;height:100%;object-fit:contain"></video>`
+        ? `<video data-stream="tela" autoplay muted playsinline style="width:100%;height:100%;object-fit:contain"></video>${botoesCaptura()}`
         : `<div><h2>Mesa ${estado.mesaFoco + 1} em foco</h2>
            <p>Exemplo — no programa entram as mesas verdadeiras, ajustadas ao tamanho real.<br>
            Foco: mesa pedindo ação &gt; mesa sob o mouse. Máx. 8 mesas.</p>
@@ -445,6 +480,8 @@ function ligarAcoesPalco() {
   document.querySelectorAll("[data-acao]").forEach((b) => b.addEventListener("click", async () => {
     if (b.dataset.acao === "camera") { await ligarCamera(); renderCena(); }
     if (b.dataset.acao === "captura") { if (await ligarCaptura()) estado.reactMostrarForm = false; renderCena(); }
+    if (b.dataset.acao === "captura-trocar") { await ligarCaptura(true); renderCena(); }
+    if (b.dataset.acao === "captura-parar") pararCaptura();
     if (b.dataset.acao === "react-link") {
       S.config.react_url = $("#reactUrl")?.value.trim() || ""; estado.reactMostrarForm = false; salvar(); renderCena();
     }
@@ -645,7 +682,10 @@ function receberMensagem(autor, texto, plataforma = "Kick") {
     const resposta = respostaComando(texto);
     if (resposta && Date.now() - (estado.cooldowns[cmd] || 0) >= 10000) {
       estado.cooldowns[cmd] = Date.now();
-      setTimeout(() => adicionarMensagem("Muninn Live", resposta, "sistema"), 400);
+      setTimeout(() => {
+        adicionarMensagem("Muninn Live", resposta, "sistema");
+        if (estado.semMic || estado.cena === "pausa") mostrarRespostaMuninn(autor, texto, resposta);
+      }, 400);
     }
   }
   salvar();
@@ -655,8 +695,13 @@ function renderFila() {
   const el = $("#filaMuninn");
   const mostrar = estado.semMic || estado.cena === "pausa";
   el.classList.toggle("oculto", !mostrar || !estado.filaMuninn.length);
-  el.innerHTML = `<strong style="color:var(--laranja)">Melhores comentários pra Muninn ler:</strong><br>` +
-    estado.filaMuninn.slice(-5).map((m) => `${esc(m.autor)}: ${esc(m.texto)}`).join("<br>");
+  el.innerHTML = `<strong style="color:var(--laranja)">Melhores comentários pra Muninn ler (clique para mostrar no palco):</strong><br>` +
+    estado.filaMuninn.slice(-5).map((m, i) =>
+      `<button class="fila-item" data-fila="${estado.filaMuninn.length - Math.min(5, estado.filaMuninn.length) + i}">${esc(m.autor)}: ${esc(m.texto)}</button>`).join("");
+  el.querySelectorAll("[data-fila]").forEach((b) => b.addEventListener("click", () => {
+    const m = estado.filaMuninn[Number(b.dataset.fila)];
+    if (m) mostrarRespostaMuninn(m.autor, m.texto, "Respondendo ao vivo 🎙");
+  }));
 }
 
 $("#chatForm").addEventListener("submit", (e) => {
@@ -687,8 +732,39 @@ const TEXTOS_ALERTA = {
   doacao: (q, d) => `${q} doou ${d}!`,
   raid: (q, d) => `${q} chegou de raid com ${d}!`,
 };
+const NOTAS_ALERTA = {
+  seguidor: [880, 1174.66],
+  inscricao: [659.25, 880, 1318.51],
+  doacao: [1046.5, 1318.51, 1567.98, 2093],
+  raid: [523.25, 659.25, 783.99, 1046.5],
+};
+function tocarSomAlerta(evento) {
+  if (!S.alertas.som) return;
+  garantirAudio();
+  const ctx = estado.audioCtx;
+  if (!ctx) return;
+  const volume = Math.max(0, Math.min(100, S.alertas.volume_som ?? 70)) / 100 * 0.5;
+  if (!volume) return;
+  const notas = NOTAS_ALERTA[evento] || NOTAS_ALERTA.seguidor;
+  notas.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const ganho = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    const t = ctx.currentTime + i * 0.11;
+    ganho.gain.setValueAtTime(0, t);
+    ganho.gain.linearRampToValueAtTime(volume, t + 0.02);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    osc.connect(ganho);
+    ganho.connect(ctx.destination); // audível para ele
+    if (estado.ganhosLive) ganho.connect(estado.ganhosLive.saida); // e na live
+    osc.start(t);
+    osc.stop(t + 0.5);
+  });
+}
 function dispararAlerta(evento, quem, detalhe = "") {
   if (S.alertas[evento] === false) return;
+  tocarSomAlerta(evento);
   mostrarAlerta(TEXTOS_ALERTA[evento](quem, detalhe));
   adicionarMensagem("Muninn Live", TEXTOS_ALERTA[evento](quem, detalhe), "sistema", "Kick");
 }
@@ -850,12 +926,13 @@ function garantirAudio() {
     estado.audioCtx = new Ctx({ sampleRate: 48000 });
     estado.destinoLive = estado.audioCtx.createMediaStreamDestination();
     estado.ganhosLive = {};
-    for (const nome of ["microfone", "tela", "saida"]) {
+    for (const nome of ["microfone", "tela", "muninn", "saida"]) {
       const g = estado.audioCtx.createGain();
       estado.ganhosLive[nome] = g;
     }
     estado.ganhosLive.microfone.connect(estado.ganhosLive.saida);
     estado.ganhosLive.tela.connect(estado.ganhosLive.saida);
+    estado.ganhosLive.muninn.connect(estado.ganhosLive.saida);
     estado.ganhosLive.saida.connect(estado.destinoLive);
     estado.fontesAudio = {};
     // fonte silenciosa mantém a trilha de áudio mesmo sem mic/captura
@@ -892,6 +969,7 @@ function atualizarGanhosLive() {
   const canalTela = { react: "react", jogo: "jogo", poker: "poker", vibecode: "jogo" }[estado.cena];
   estado.ganhosLive.microfone.gain.value = micMudo() ? 0 : ganhoCanal("microfone");
   estado.ganhosLive.tela.gain.value = canalTela ? ganhoCanal(canalTela) : 0;
+  if (estado.ganhosLive.muninn) estado.ganhosLive.muninn.gain.value = ganhoCanal("muninn");
   estado.ganhosLive.saida.gain.value = ganhoCanal("saida_live");
 }
 function picoAnalisador(nome) {
@@ -906,10 +984,12 @@ function picoAnalisador(nome) {
 }
 function nivelCanal(id) {
   if (id === "microfone") return micMudo() ? 0 : picoAnalisador("microfone") * ganhoCanal("microfone");
+  if (id === "muninn") return picoAnalisador("muninn") * ganhoCanal("muninn");
   if (id === "saida_live") {
     const canalTela = { react: "react", jogo: "jogo", poker: "poker", vibecode: "jogo" }[estado.cena] || "jogo";
     return Math.max(micMudo() ? 0 : picoAnalisador("microfone") * ganhoCanal("microfone"),
-      picoAnalisador("tela") * ganhoCanal(canalTela)) * ganhoCanal("saida_live");
+      picoAnalisador("tela") * ganhoCanal(canalTela),
+      picoAnalisador("muninn") * ganhoCanal("muninn")) * ganhoCanal("saida_live");
   }
   return picoAnalisador("tela") * ganhoCanal(id);
 }
@@ -1202,7 +1282,25 @@ function desenharPalcoLive(ctx, W, H) {
     if (o.mostrar_cam) y += desenharWebcamLive(ctx, colX, y, colW, u) + 17 * u;
     y += desenharMetaLive(ctx, colX, y, colW, u);
     if (S.config.meta_ligada) y += 17 * u;
-    if (o.mostrar_chat) desenharChatLive(ctx, colX, y, colW, corpoY + corpoH - y, u);
+    const resp = estado.respostaMuninn && Date.now() < estado.respostaMuninn.ate
+      ? estado.respostaMuninn : null;
+    const alturaResp = resp ? 230 * u : 0;
+    if (o.mostrar_chat) desenharChatLive(ctx, colX, y, colW, corpoY + corpoH - y - alturaResp - (resp ? 17 * u : 0), u);
+    if (resp) {
+      const ry = corpoY + corpoH - alturaResp;
+      ctx.fillStyle = "rgba(20,16,13,0.92)"; rr(ctx, colX, ry, colW, alturaResp, 16 * u); ctx.fill();
+      ctx.strokeStyle = o.accent; ctx.lineWidth = 3 * u; ctx.stroke();
+      desenharAvatarLive(ctx, colX + 18 * u, ry + 18 * u, 84 * u, u);
+      ctx.textAlign = "left";
+      ctx.fillStyle = o.accent; ctx.font = `800 ${27 * u}px system-ui`;
+      ctx.fillText(textoCortado(ctx, `${resp.autor} perguntou`, colW - 130 * u), colX + 118 * u, ry + 52 * u);
+      ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.font = `600 ${27 * u}px system-ui`;
+      ctx.fillText(textoCortado(ctx, resp.pergunta, colW - 130 * u), colX + 118 * u, ry + 90 * u);
+      ctx.fillStyle = "#fff"; ctx.font = `700 ${30 * u}px system-ui`;
+      ctx.fillText(textoCortado(ctx, resp.resposta, colW - 40 * u), colX + 20 * u, ry + 155 * u);
+      ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.font = `600 ${23 * u}px system-ui`;
+      ctx.fillText("Muninn respondendo", colX + 20 * u, ry + 198 * u);
+    }
   }
   // alerta em faixa no topo (sem tampar mesa/webcam/chat)
   const faixa = $("#alertaFaixa");
@@ -1247,10 +1345,20 @@ function ligarOuvintesReact() {
     img.onload = () => { estado.reactQuadro = img; };
     img.src = `data:image/jpeg;base64,${ev.payload}`;
   });
-  ouvir("react-audio", (ev) => {
-    if (!estado.reactCapturaAssinatura || !estado.audioCtx || !estado.ganhosLive) return;
+  ouvir("react-audio", (ev) => tocarPedacoAudio(ev.payload, "tela", "reactAudioProximo",
+    () => !!estado.reactCapturaAssinatura));
+  ouvir("muninn-audio", (ev) => tocarPedacoAudio(ev.payload, "muninn", "muninnAudioProximo",
+    () => estado.vozMuninnAtiva, true));
+  ouvir("muninn-voz-erro", (ev) => mensagemSistema(String(ev.payload)));
+  ouvir("react-captura-erro", (ev) => {
+    estado.reactCapturaAssinatura = "";
+    mensagemSistema(String(ev.payload));
+  });
+}
+function tocarPedacoAudio(payload, ganhoNome, campoProximo, ativo, ehMuninn = false) {
+    if (!ativo() || !estado.audioCtx || !estado.ganhosLive) return;
     try {
-      const { dados_base64, taxa, canais } = ev.payload;
+      const { dados_base64, taxa, canais } = payload;
       const bin = atob(dados_base64);
       const amostras = new Int16Array(bin.length / 2);
       for (let i = 0; i < amostras.length; i++) {
@@ -1264,25 +1372,39 @@ function ligarOuvintesReact() {
       }
       const fonte = estado.audioCtx.createBufferSource();
       fonte.buffer = buffer;
-      fonte.connect(estado.ganhosLive.tela);
-      if (!estado.analisadores.tela) {
+      fonte.connect(estado.ganhosLive[ganhoNome]);
+      if (!estado.analisadores[ganhoNome]) {
         const analisador = estado.audioCtx.createAnalyser();
         analisador.fftSize = 2048;
-        estado.analisadores.tela = analisador;
+        estado.analisadores[ganhoNome] = analisador;
       }
-      fonte.connect(estado.analisadores.tela);
+      fonte.connect(estado.analisadores[ganhoNome]);
+      if (ehMuninn) {
+        let pico = 0;
+        for (let i = 0; i < amostras.length; i += 16) pico = Math.max(pico, Math.abs(amostras[i]) / 32768);
+        if (pico > 0.02) { estado.muninnNivelAte = Date.now() + 600; atualizarAvatarFalando(); }
+      }
       const agora = estado.audioCtx.currentTime;
-      const inicio = Math.max(agora + 0.08, estado.reactAudioProximo || 0);
-      if (inicio > agora + 1) estado.reactAudioProximo = agora + 0.08;
-      const quando = Math.max(agora + 0.08, estado.reactAudioProximo || 0);
+      if ((estado[campoProximo] || 0) > agora + 1) estado[campoProximo] = agora + 0.08;
+      const quando = Math.max(agora + 0.08, estado[campoProximo] || 0);
       fonte.start(quando);
-      estado.reactAudioProximo = quando + buffer.duration;
+      estado[campoProximo] = quando + buffer.duration;
     } catch { /* pedaço de áudio inválido: ignora */ }
-  });
-  ouvir("react-captura-erro", (ev) => {
-    estado.reactCapturaAssinatura = "";
-    mensagemSistema(String(ev.payload));
-  });
+}
+async function sincronizarVozMuninn() {
+  if (!inv) return;
+  ligarOuvintesReact();
+  const quer = estado.transmitindo || estado.painel === "mixer";
+  if (quer && !estado.vozMuninnAtiva) {
+    estado.vozMuninnAtiva = true;
+    estado.muninnAudioProximo = 0;
+    garantirAudio();
+    try { await inv("iniciar_voz_muninn"); }
+    catch (e) { estado.vozMuninnAtiva = false; mensagemSistema(`Voz da Muninn não entrou: ${e}`); }
+  } else if (!quer && estado.vozMuninnAtiva) {
+    estado.vozMuninnAtiva = false;
+    inv("parar_voz_muninn").catch(() => {});
+  }
 }
 async function sincronizarCapturaReact() {
   if (!inv) return;
@@ -1363,6 +1485,7 @@ async function iniciarTransmissao() {
   estado.transmitindo = true;
   document.body.classList.add("transmitindo");
   sincronizarCapturaReact();
+  sincronizarVozMuninn();
   atualizarGanhosLive();
   return { ok: true };
 }
@@ -1371,6 +1494,7 @@ async function pararTransmissao() {
   estado.transmitindo = false;
   document.body.classList.remove("transmitindo");
   sincronizarCapturaReact();
+  sincronizarVozMuninn();
   if (estado.timerDesenhoLive) { clearInterval(estado.timerDesenhoLive); estado.timerDesenhoLive = null; }
   if (estado.gravadorLive && estado.gravadorLive.state !== "inactive") {
     try { estado.gravadorLive.stop(); } catch { /* já parou */ }
@@ -1398,7 +1522,7 @@ function payloadPix(chave, valor) {
 /* ---------- painéis (tela cheia, só o que foi clicado) ---------- */
 const PAINEIS = {
   mixer() {
-    const canais = [["microfone", "Microfone"], ["react", "React/vídeo"], ["jogo", "Jogo"], ["poker", "Pôquer"], ["saida_live", "Saída da live"]];
+    const canais = [["microfone", "Microfone"], ["muninn", "Muninn (voz)"], ["react", "React/vídeo"], ["jogo", "Jogo"], ["poker", "Pôquer"], ["saida_live", "Saída da live"]];
     $("#painelConteudo").innerHTML = `<div class="cartao" style="grid-column:1/-1;max-width:720px">
       <h3>Mixer de áudio</h3>
       <p style="color:var(--muted)">A Muninn ouve a mistura e ajusta sozinha; o painel fica para você conferir. As barrinhas reagem em tempo real — se aparecer <strong style="color:#fb7185">ESTOUROU</strong>, abaixe o volume daquele canal.</p>
@@ -1459,8 +1583,10 @@ const PAINEIS = {
       <div class="cartao"><h3>Alertas</h3>
         ${[["seguidor", "Novo seguidor (Kick)"], ["inscricao", "Inscrição (Kick)"], ["doacao", "Doação"], ["raid", "Raid (Kick)"], ["som", "Som do alerta"]]
           .map(([id, nome]) => `<label>${nome}<input type="checkbox" data-alerta="${id}" ${S.alertas[id] ? "checked" : ""}></label>`).join("")}
+        <label>Volume do som <input type="range" min="0" max="100" value="${S.alertas.volume_som ?? 70}" id="volumeSomAlerta"> <span id="volumeSomValor">${S.alertas.volume_som ?? 70}%</span></label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
           <button data-testar-alerta="seguidor">Testar seguidor</button>
+          <button data-testar-alerta="inscricao">Testar inscrição</button>
           <button data-testar-alerta="doacao">Testar doação</button>
           <button data-testar-alerta="raid">Testar raid</button>
         </div>
@@ -1477,6 +1603,11 @@ const PAINEIS = {
     $("#metaAtual").addEventListener("change", (e) => { S.config.meta_atual = Number(e.target.value) || 0; salvar(); PAINEIS.comunidade(); atualizarMetaPalco(); });
     $("#metaObjetivo").addEventListener("change", (e) => { S.config.meta_objetivo = Number(e.target.value) || 50; salvar(); PAINEIS.comunidade(); atualizarMetaPalco(); });
     document.querySelectorAll("[data-alerta]").forEach((c) => c.addEventListener("change", () => { S.alertas[c.dataset.alerta] = c.checked; salvar(); }));
+    $("#volumeSomAlerta")?.addEventListener("input", (e) => {
+      S.alertas.volume_som = Number(e.target.value);
+      $("#volumeSomValor").textContent = `${e.target.value}%`;
+      salvar();
+    });
     document.querySelectorAll("[data-testar-alerta]").forEach((b) => b.addEventListener("click", () => {
       fecharPainel();
       dispararAlerta(b.dataset.testarAlerta, "visitante.teste", b.dataset.testarAlerta === "doacao" ? "R$ 10,00" : "42 pessoas");

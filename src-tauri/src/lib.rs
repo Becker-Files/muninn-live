@@ -17,7 +17,11 @@ fn estado() -> String {
     format!(
         "Muninn Live {} · foco Kick · meta Instagram {} · máx {} mesas",
         muninn_core::VERSAO,
-        if cfg.meta_ligada { "ligada" } else { "desligada" },
+        if cfg.meta_ligada {
+            "ligada"
+        } else {
+            "desligada"
+        },
         cfg.mesas_maximas
     )
 }
@@ -49,7 +53,7 @@ fn verificar(camera: bool, microfone: bool, captura_tela: bool, config: Config) 
         camera,
         microfone,
         captura_tela,
-        chat_kick_conectado: false,       // fase nativa
+        chat_kick_conectado: false, // fase nativa
         chave_transmissao_no_cofre: transmissao::ler_chave().is_some(),
         config_valida: config.validar().is_empty(),
     };
@@ -149,6 +153,16 @@ fn iniciar_captura_react(
 #[tauri::command]
 fn parar_captura_react() {
     captura::parar();
+}
+
+#[tauri::command]
+fn iniciar_voz_muninn(app: tauri::AppHandle) -> Result<String, String> {
+    audio::iniciar_voz(app)
+}
+
+#[tauri::command]
+fn parar_voz_muninn() {
+    audio::parar_voz();
 }
 
 #[tauri::command]

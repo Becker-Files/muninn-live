@@ -1,11 +1,9 @@
 //! Atualização dentro do programa, sem ir ao GitHub.
 //!
-//! O repositório é PRIVADO: sem login, ninguém baixa release nem
-//! artefato dele, e embutir um token no programa vazaria acesso ao
-//! repositório para quem pegasse o .exe. Por isso a atualização lê
-//! um manifesto público HTTPS (update.json) + .exe público, no
-//! domínio do usuário. Enquanto esse endereço não estiver publicado,
-//! "Verificar atualização" avisa isso claramente, sem fingir.
+//! O repositório Becker-Files/muninn-live é PÚBLICO (decisão do
+//! usuário em 2026-12-23; o domínio dele NÃO hospeda o programa).
+//! A atualização lê o manifesto update.json da raiz do repositório
+//! e baixa o .exe público apontado por ele, sem login e sem token.
 //!
 //! Aplicar: baixa o .exe novo (com progresso e conferência de
 //! sha256 quando o manifesto traz), salva ao lado do atual como
@@ -16,7 +14,8 @@ use std::sync::Mutex;
 use muninn_core::atualizacao::{tem_atualizacao, validar, Manifesto};
 use serde::Serialize;
 
-pub const URL_MANIFESTO_PADRAO: &str = "https://muninntracker.live/muninn-live/update.json";
+pub const URL_MANIFESTO_PADRAO: &str =
+    "https://raw.githubusercontent.com/Becker-Files/muninn-live/main/update.json";
 
 pub fn estado() -> &'static str {
     "atualizacao: dentro do programa (manifesto publico HTTPS)"
@@ -131,8 +130,8 @@ pub fn baixar_e_aplicar() -> Result<EstadoAtualizacao, String> {
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
         definir(|e| e.total = total);
-        let exe_atual = std::env::current_exe()
-            .map_err(|e| format!("não achei a pasta do programa: {e}"))?;
+        let exe_atual =
+            std::env::current_exe().map_err(|e| format!("não achei a pasta do programa: {e}"))?;
         let pasta = exe_atual
             .parent()
             .ok_or("não achei a pasta do programa")?
@@ -163,7 +162,9 @@ pub fn baixar_e_aplicar() -> Result<EstadoAtualizacao, String> {
             }
             drop(arquivo);
             if baixados < 500_000 {
-                return Err("a atualização baixada veio menor que o esperado — tenta de novo".into());
+                return Err(
+                    "a atualização baixada veio menor que o esperado — tenta de novo".into(),
+                );
             }
             if !manifesto.sha256.is_empty() {
                 let soma = format!("{:x}", hasher.finalize());

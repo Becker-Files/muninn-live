@@ -135,7 +135,7 @@ ninguém baixa release/artefato dele, e embutir um token no .exe
 vazaria acesso ao repositório para quem pegasse o arquivo. Então a
 atualização lê um manifesto público HTTPS:
 
-- `https://muninntracker.live/muninn-live/update.json`
+- `https://raw.githubusercontent.com/Becker-Files/muninn-live/main/update.json`
   (trocável pela variável `MUNINN_UPDATE_URL`)
 - formato: `{"versao":"0.4.0","url_download":"https://…/MuninnLive.exe","notas":"…","sha256":"<hex do exe>"}`
 
@@ -149,3 +149,18 @@ Alternativa futura (Tauri updater com assinatura): exige gerar par de
 chaves, guardar a chave privada como segredo nas configurações do
 GitHub Actions e alterar `.github/workflows` para assinar/publicar.
 Nada disso foi feito; segredo nunca vai pelo chat.
+
+## Correções 0.3.2
+
+- Trocar/parar captura de tela sem desligar webcam, microfone ou React.
+- Canal "Muninn" no mixer: a voz da Muninn real (app Muse) é
+  capturada por processo no Windows (WASAPI process loopback, sem
+  eco do microfone), entra na live com o ganho do canal e anima o
+  avatar pelo nível. Captura só com live transmitindo ou mixer aberto.
+- Cartão de resposta da Muninn no palco e na transmissão: avatar
+  falando, quem perguntou, a pergunta e a resposta (clique num item
+  da fila de melhores comentários para mostrar; respostas de comando
+  no Sem mic/Pausa entram sozinhas).
+- Sons de alerta gerados no programa (seguidor, inscrição, doação,
+  raid), audíveis e na saída da live, com volume e liga/desliga na
+  Comunidade → Alertas.

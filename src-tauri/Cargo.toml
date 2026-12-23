@@ -1,6 +1,6 @@
 [package]
 name = "muninn-live"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 description = "Muninn Live - estudio de streaming desktop (Rust + Tauri), foco Kick"
 
@@ -27,3 +27,5 @@ sha2 = "0.10"
 
 # Loopback de áudio do Windows (áudio do vídeo do React).
 cpal = "0.15"
+wasapi = "0.19"
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
