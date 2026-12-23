@@ -35,38 +35,33 @@ mod nativo {
         canais: u16,
     }
 
-    /// PIDs raiz do app Muse (nome ou caminho contém muse/hatch),
-    /// sem o próprio Muninn Live e sem filhos de outro já escolhido
-    /// (a captura inclui a árvore, filho duplicaria o áudio).
+    /// PIDs raiz do app Muse. No PC dele não há processo chamado
+    /// "Muse": o app roda em WebView2 e só a linha de comando
+    /// (pasta de dados) denuncia — a regra mora no núcleo testável.
     fn pids_muse() -> Vec<u32> {
         use sysinfo::{ProcessesToUpdate, System};
         let mut sistema = System::new();
         sistema.refresh_processes(ProcessesToUpdate::All, true);
-        let meu = std::process::id();
-        let candidatos: Vec<(u32, Option<u32>)> = sistema
+        let processos: Vec<muninn_core::voz::ProcessoInfo> = sistema
             .processes()
             .values()
-            .filter(|p| {
-                let nome = p.name().to_string_lossy().to_lowercase();
-                let exe = p
+            .map(|p| muninn_core::voz::ProcessoInfo {
+                pid: p.pid().as_u32(),
+                pai: p.parent().map(|pai| pai.as_u32()),
+                nome: p.name().to_string_lossy().to_string(),
+                exe: p
                     .exe()
-                    .map(|e| e.to_string_lossy().to_lowercase())
-                    .unwrap_or_default();
-                p.pid().as_u32() != meu
-                    && (nome.contains("muse")
-                        || nome.contains("hatch")
-                        || exe.contains("muse")
-                        || exe.contains("hatch"))
-                    && !nome.contains("muninn")
+                    .map(|e| e.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+                comando: p
+                    .cmd()
+                    .iter()
+                    .map(|c| c.to_string_lossy().to_string())
+                    .collect::<Vec<_>>()
+                    .join(" "),
             })
-            .map(|p| (p.pid().as_u32(), p.parent().map(|pai| pai.as_u32())))
             .collect();
-        let ids: std::collections::HashSet<u32> = candidatos.iter().map(|(id, _)| *id).collect();
-        candidatos
-            .into_iter()
-            .filter(|(_, pai)| pai.map(|pai| !ids.contains(&pai)).unwrap_or(true))
-            .map(|(id, _)| id)
-            .collect()
+        muninn_core::voz::raizes_muse(&processos, std::process::id())
     }
 
     fn capturar_processo(app: tauri::AppHandle, pid: u32, parar: Arc<AtomicBool>) {
@@ -131,6 +126,10 @@ mod nativo {
                     "muninn-voz-erro",
                     format!("voz da Muninn não entrou (processo {pid}): {e}"),
                 );
+                let _ = app.emit(
+                    "muninn-voz-estado",
+                    format!("captura da voz falhou ({e}) — tentando de novo sozinho"),
+                );
             }
         }
     }
@@ -152,10 +151,12 @@ mod nativo {
             std::thread::spawn(move || capturar_processo(app, pid, parar_flag));
         }
         *PARAR.lock().unwrap_or_else(|e| e.into_inner()) = Some(parar_flag);
-        Ok(format!(
-            "capturando voz da Muninn ({} processo(s) do Muse)",
+        let detalhe = format!(
+            "capturando a voz da Muninn do app Muse ({} processo(s))",
             pids.len()
-        ))
+        );
+        let _ = app.emit("muninn-voz-estado", detalhe.clone());
+        Ok(detalhe)
     }
 
     pub fn parar() {

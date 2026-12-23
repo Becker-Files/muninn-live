@@ -49,7 +49,12 @@ agora dentro do programa — não é mais esqueleto vazio.
   ao vivo pelo Início liga a transmissão; Encerrar live/Fim
   desliga. Sem chave ou sem motor, o programa entra em **modo
   teste, fora do ar** e o selo diz isso — nunca finge transmitir.
-  Título e categoria continuam definidos no painel da Kick.
+- **Chat real da Kick (leitura):** informe o nome do canal em Chat
+  ou Ajustes; as mensagens chegam no programa sem login, com
+  reconexão automática, e alimentam curadoria, boas-vindas,
+  respostas repetidas, Suspeitos, termômetro e comandos. Enviar
+  mensagem dentro da Kick exige login oficial dela (ainda não
+  ligado); nenhum segredo é pedido no chat.
 - **Comunidade:** quem mais fica/doou/falou, novos, sumidos, MVP,
   sorteio gratuito, banidos, histórico de lives, meta de seguidores
   do Instagram (nasce desligada) e alertas em faixa no topo

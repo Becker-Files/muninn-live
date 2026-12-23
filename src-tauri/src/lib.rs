@@ -5,6 +5,7 @@
 //! jogada com o cliente aberto. Análise só pós-sessão, cliente fechado.
 
 pub mod atualizacao;
+pub mod chat;
 pub mod audio;
 pub mod captura;
 pub mod saude;
@@ -71,6 +72,7 @@ fn estado_nativo() -> Vec<String> {
         audio::estado().into(),
         transmissao::estado().into(),
         atualizacao::estado().into(),
+        chat::estado().into(),
         saude::estado().into(),
     ]
 }
@@ -174,6 +176,16 @@ fn parar_voz_muninn() {
 }
 
 #[tauri::command]
+fn conectar_chat_kick(app: tauri::AppHandle, canal: String) -> Result<String, String> {
+    chat::conectar(app, canal)
+}
+
+#[tauri::command]
+fn parar_chat_kick() {
+    chat::parar();
+}
+
+#[tauri::command]
 fn saude_pc() -> muninn_core::saude::LeituraPc {
     saude::ler()
 }
@@ -209,7 +221,9 @@ pub fn run() {
             parar_captura_react,
             iniciar_voz_muninn,
             parar_voz_muninn,
-            saude_pc
+            saude_pc,
+            conectar_chat_kick,
+            parar_chat_kick
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Muninn Live");

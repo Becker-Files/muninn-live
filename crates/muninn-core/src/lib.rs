@@ -13,6 +13,7 @@ pub mod alertas;
 pub mod atualizacao;
 pub mod captura_react;
 pub mod chat_kick;
+pub mod chat_real;
 pub mod comunidade;
 pub mod config;
 pub mod cortes;
@@ -22,5 +23,6 @@ pub mod transmissao;
 pub mod mixer;
 pub mod saude;
 pub mod verificacao;
+pub mod voz;
 
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");

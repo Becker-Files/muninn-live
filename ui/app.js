@@ -82,6 +82,7 @@ const estado = {
   saude: { nivel: 0, pressao: 0, acima: 0, abaixo: 0, leitura: null, pausadaAte: 0 },
   contagemChatLive: {}, marcasChat: [], ultimoAvisoFollow: 0,
   suspeitosAtivo: false, votosSuspeitos: {}, suspeitosForm: false, ultimoResumo: null,
+  chatKick: { conectado: false, detalhe: "" }, vozMuninnEstado: "", vozTentando: false,
 };
 
 const CENAS_DOCK = [
@@ -999,13 +1000,12 @@ async function verificarEComecar() {
     { nome: "Câmera", estado: cameraOk ? "ok" : "falha", detalhe: cameraOk ? "webcam pronta" : "câmera não liberada" },
     { nome: "Microfone", estado: estado.micPronto ? "ok" : "falha", detalhe: estado.micPronto ? "microfone pronto" : "microfone não liberado" },
     { nome: "Captura de tela", estado: estado.streamTela ? "ok" : "aviso", detalhe: estado.streamTela ? "tela pronta" : "sem captura (liga na cena)" },
-    { nome: "Chat da Kick", estado: "aviso", detalhe: "chat real ainda não conectado (fase nativa)" },
+    { nome: "Chat da Kick", estado: estado.chatKick.conectado ? "ok" : "aviso", detalhe: estado.chatKick.conectado ? estado.chatKick.detalhe : (S.config.canal_kick ? (estado.chatKick.detalhe || "conectando no chat…") : "informe o nome do canal em Chat ou Ajustes") },
     { nome: "Transmissão Kick", estado: transOk ? "ok" : "falha",
       detalhe: transOk ? "chave no cofre e motor prontos — transmite sem OBS"
         : !trans ? "não consegui falar com o programa — feche e abra de novo; depois confira em Ajustes → Transmissão"
         : [!trans.chave_guardada && "guardar a chave", !trans.ffmpeg_pronto && "baixar o motor"].filter(Boolean).join(" e ")
           .replace(/^/, "falta ") + " em Ajustes → Transmissão" },
-    { nome: "Título e categoria", estado: "aviso", detalhe: "defina no painel da Kick antes de começar" },
     { nome: "Configurações", estado: "ok", detalhe: "tudo válido" },
   ];
   const critica = itens.some((i) => i.estado === "falha");
@@ -1057,7 +1057,7 @@ async function entrarAoVivo(modoTeste = false) {
   }
   const r = await iniciarTransmissao();
   atualizarBotaoLive();
-  if (r.ok) mensagemSistema("Transmitindo para a Kick, sem OBS. Título e categoria ficam no painel da Kick.");
+  if (r.ok) mensagemSistema("Transmitindo para a Kick, sem OBS.");
   else mensagemSistema(`Não transmitiu (${r.motivo}). Você está em modo teste, fora do ar.`);
 }
 function encerrarLive() {
@@ -1757,7 +1757,34 @@ function ligarOuvintesReact() {
     () => !!estado.reactCapturaAssinatura));
   ouvir("muninn-audio", (ev) => tocarPedacoAudio(ev.payload, "muninn", "muninnAudioProximo",
     () => estado.vozMuninnAtiva, true));
-  ouvir("muninn-voz-erro", (ev) => mensagemSistema(String(ev.payload)));
+  ouvir("muninn-voz-erro", (ev) => {
+    estado.vozMuninnAtiva = false; // libera tentar de novo sozinho
+    estado.vozMuninnEstado = String(ev.payload);
+    atualizarEstadoVozMixer();
+    mensagemSistema(String(ev.payload));
+  });
+  ouvir("muninn-voz-estado", (ev) => {
+    estado.vozMuninnEstado = String(ev.payload);
+    atualizarEstadoVozMixer();
+  });
+  ouvir("chat-kick-mensagem", (ev) => {
+    const m = ev.payload || {};
+    if (m.autor && m.texto) receberMensagem(m.autor, m.texto, "Kick");
+  });
+  ouvir("chat-kick-alerta", (ev) => {
+    const a = ev.payload || {};
+    if (a.evento && a.quem) dispararAlerta(a.evento, a.quem, a.detalhe || "");
+  });
+  ouvir("chat-kick-estado", (ev) => {
+    const e = ev.payload || {};
+    const eraConectado = estado.chatKick.conectado;
+    estado.chatKick = { conectado: !!e.conectado, detalhe: e.detalhe || "" };
+    const selo = $("#chatKickEstado");
+    if (selo) selo.textContent = e.conectado ? "chat conectado" : "chat: conectando…";
+    if (e.conectado && !eraConectado) mensagemSistema(e.detalhe || "Chat da Kick conectado.");
+    const campo = $("#chatKickDetalhe");
+    if (campo) campo.textContent = estado.chatKick.detalhe;
+  });
   ouvir("react-captura-erro", (ev) => {
     estado.reactCapturaAssinatura = "";
     mensagemSistema(String(ev.payload));
@@ -1800,19 +1827,59 @@ function tocarPedacoAudio(payload, ganhoNome, campoProximo, ativo, ehMuninn = fa
       estado[campoProximo] = quando + buffer.duration;
     } catch { /* pedaço de áudio inválido: ignora */ }
 }
+function atualizarEstadoVozMixer() {
+  const el = $("#vozMuninnEstado");
+  if (el) el.textContent = estado.vozMuninnEstado
+    || (estado.vozMuninnAtiva ? "capturando a voz da Muninn do app Muse"
+      : "voz da Muninn: captura liga ao transmitir ou abrir o mixer");
+}
 async function sincronizarVozMuninn() {
-  if (!inv) return;
+  if (!inv || estado.vozTentando) return;
   ligarOuvintesReact();
   const quer = estado.transmitindo || estado.painel === "mixer";
   if (quer && !estado.vozMuninnAtiva) {
-    estado.vozMuninnAtiva = true;
+    estado.vozTentando = true;
     estado.muninnAudioProximo = 0;
     garantirAudio();
-    try { await inv("iniciar_voz_muninn"); }
-    catch (e) { estado.vozMuninnAtiva = false; mensagemSistema(`Voz da Muninn não entrou: ${e}`); }
+    try {
+      estado.vozMuninnEstado = await inv("iniciar_voz_muninn");
+      estado.vozMuninnAtiva = true;
+    } catch (e) {
+      estado.vozMuninnAtiva = false;
+      estado.vozMuninnEstado = `voz da Muninn ainda não entrou: ${e} — tentando de novo sozinho`;
+    } finally {
+      estado.vozTentando = false;
+      atualizarEstadoVozMixer();
+    }
   } else if (!quer && estado.vozMuninnAtiva) {
     estado.vozMuninnAtiva = false;
+    estado.vozMuninnEstado = "";
     inv("parar_voz_muninn").catch(() => {});
+  }
+}
+/* Se a captura da voz falhar (app Muse fechado, processo novo),
+   tenta de novo sozinho enquanto transmitir ou o mixer estiver
+   aberto — sem ele precisar fechar e abrir nada. */
+setInterval(sincronizarVozMuninn, 5000);
+/* Chat real da Kick: conecta ao abrir se o canal já estiver salvo
+   e reconecta ao trocar o nome do canal. Leitura sem login;
+   responder dentro da Kick exige login oficial (ainda não). */
+async function conectarChatKick() {
+  ligarOuvintesReact();
+  const selo = $("#chatKickEstado");
+  const canal = (S.config.canal_kick || "").trim();
+  if (!inv) { if (selo) selo.textContent = "chat: só no programa"; return; }
+  if (!canal) {
+    estado.chatKick = { conectado: false, detalhe: "informe o nome do canal em Chat ou Ajustes" };
+    if (selo) selo.textContent = "chat: informe o canal";
+    return;
+  }
+  if (selo) selo.textContent = "chat: conectando…";
+  try { await inv("conectar_chat_kick", { canal }); }
+  catch (e) {
+    estado.chatKick = { conectado: false, detalhe: String(e) };
+    if (selo) selo.textContent = "chat: erro";
+    mensagemSistema(`Chat da Kick: ${e}`);
   }
 }
 async function sincronizarCapturaReact() {
@@ -2041,6 +2108,7 @@ const PAINEIS = {
         <span class="medidor"><span class="medidor-preenchimento" data-medidor="${id}"></span></span>
         <span class="clip" data-clip="${id}"></span>
       </div>`).join("")}
+      <p id="vozMuninnEstado" style="color:var(--muted);font-size:13px"></p>
       <p style="color:var(--muted);font-size:13px">React, Jogo e Pôquer medem o áudio da captura de tela com o volume de cada canal (separar por programa é a próxima fase nativa). O microfone reage à sua voz de verdade.</p>
       <h4>Volume inteligente</h4>
       <label>Baixar React/Jogo/Pôquer quando você ou a Muninn falarem
@@ -2059,6 +2127,7 @@ const PAINEIS = {
       $("#volInteligenteValor").textContent = `${e.target.value}%`; salvar();
     });
     iniciarMedidores();
+    atualizarEstadoVozMixer();
     document.querySelectorAll("[data-mixer]").forEach((r) => r.addEventListener("input", () => {
       S.mixer[r.dataset.mixer].volume = Number(r.value);
       $(`#vol-${r.dataset.mixer}`).textContent = `${r.value}%`;
@@ -2145,6 +2214,10 @@ const PAINEIS = {
 
   chat() {
     $("#painelConteudo").innerHTML = `<div class="cartao">
+      <h3>Chat real da Kick</h3>
+      <label>Nome do seu canal na Kick <input type="text" id="canalKickChat" value="${esc(S.config.canal_kick)}" placeholder="só o nome do canal"></label>
+      <p id="chatKickDetalhe" style="color:var(--muted);font-size:13px">${esc(estado.chatKick.detalhe || "As mensagens da Kick aparecem aqui no programa e alimentam boas-vindas, respostas, Suspeitos e termômetro.")}</p>
+      <p style="color:var(--muted);font-size:13px">Leitura sem login. As respostas automáticas aparecem no programa; enviar mensagem dentro da Kick exige login oficial dela, que ainda não foi ligado — nenhum segredo é pedido aqui.</p>
       <h3>Comandos do chat (Kick)</h3>
       <label>Comandos automáticos <input type="checkbox" id="cmdLigados" ${S.config.comandos_ligados ? "checked" : ""}></label>
       <label>Horário das lives <input type="text" id="horarioLives" value="${esc(S.config.horario_lives)}" placeholder="seg a sex, 20h"></label>
@@ -2169,6 +2242,9 @@ const PAINEIS = {
         <textarea id="respostasPersonalizadas" rows="4" style="width:100%" placeholder="spin = Hoje tem Spin &amp; Go!">${esc((S.config.respostas_personalizadas || []).map((r) => `${r.chave} = ${r.resposta}`).join("\n"))}</textarea></label>
       <button id="btnSimular">Simular mensagem no chat</button>
     </div>`;
+    $("#canalKickChat").addEventListener("change", (e) => {
+      S.config.canal_kick = e.target.value.trim(); salvar(); conectarChatKick();
+    });
     $("#cmdLigados").addEventListener("change", (e) => { S.config.comandos_ligados = e.target.checked; salvar(); });
     $("#horarioLives").addEventListener("change", (e) => { S.config.horario_lives = e.target.value; salvar(); });
     $("#silencioLigado").addEventListener("change", (e) => {
@@ -2333,7 +2409,9 @@ const PAINEIS = {
     });
     aplicarNivelSaude(null);
     const ligar = (id, chave) => $(`#${id}`).addEventListener("change", (e) => { S.config[chave] = e.target.value; salvar(); });
-    ligar("canalKick", "canal_kick");
+    $("#canalKick").addEventListener("change", (e) => {
+      S.config.canal_kick = e.target.value.trim(); salvar(); conectarChatKick();
+    });
     $("#instagram").addEventListener("change", (e) => {
       S.config.instagram = e.target.value.replace(/^@/, "").trim(); salvar();
       document.querySelectorAll(".insta-selo").forEach((el) => { el.innerHTML = `<span class="ig">◎</span> @${esc(S.config.instagram)}`; });
@@ -2495,6 +2573,7 @@ atualizarBotaoLive();
 consultarSaudePc();
 renderCena();
 mensagemSistema("Muninn Live pronto. Toque em Início para verificar e começar.");
+conectarChatKick();
 if (inv) inv("estado").then((e) => mensagemSistema(e)).catch(() => {});
 if (inv) inv("verificar_atualizacao").then((est) => {
   if (est && est.tem_atualizacao) mensagemSistema(`Tem versão nova do Muninn Live (${est.versao_nova}) — atualiza em Ajustes → Atualização, sem ir ao GitHub.`);
