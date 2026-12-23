@@ -566,10 +566,8 @@ function desenharVertical(destino) {
     const fundo = ctx.createRadialGradient(200, 0, 50, 540, 960, 1500);
     fundo.addColorStop(0, o.accent + "66"); fundo.addColorStop(0.55, "#0d0b16"); fundo.addColorStop(1, o.accent2 + "55");
     ctx.fillStyle = fundo; ctx.fillRect(0, 0, 1080, 1920);
-    if (tela.videoWidth) { // fundo desfocado nas zonas mortas
-      ctx.save(); ctx.globalAlpha = 0.35; ctx.filter = "blur(18px) brightness(0.55)";
-      ctx.drawImage(tela, -60, -60, 1200, 2040); ctx.restore();
-    }
+    // zonas mortas ficam com o fundo do tema (blur em tela cheia
+    // a 60fps fritava a CPU do notebook)
     const cima = S.config.inverter_corte ? tela : cam;
     const baixo = S.config.inverter_corte ? cam : tela;
     const desenha = (v, y, h, rotulo, etiqueta, borda) => {
@@ -598,7 +596,7 @@ function desenharVertical(destino) {
       S.config.inverter_corte ? "ACONTECIMENTO" : "VOCÊ", o.accent);
     desenha(baixo, topo + alturaCam + gap, alturaAcontecimento, S.config.inverter_corte ? "câmera" : "acontecimento",
       S.config.inverter_corte ? "VOCÊ" : "ACONTECIMENTO", "rgba(255,255,255,0.35)");
-    requestAnimationFrame(quadro);
+    setTimeout(quadro, 100); // prévia a 10fps basta
   })();
 }
 
@@ -1104,8 +1102,8 @@ function desenharWebcamLive(ctx, x, y, w, u) {
     ctx.fillText("Câmera desligada", x + w / 2, y + h / 2 + 45 * u);
   }
   ctx.strokeStyle = o.accent; ctx.lineWidth = 3 * u;
-  ctx.shadowColor = o.accent + "66"; ctx.shadowBlur = 24 * u;
-  rr(ctx, x, y, w, h, o.radius * u); ctx.stroke(); ctx.shadowBlur = 0;
+  
+  rr(ctx, x, y, w, h, o.radius * u); ctx.stroke();
   // @ inteiro embaixo, à esquerda; etiqueta do canal/mic discreta no
   // topo direito, sem tampar o rosto nem sobrepor o Instagram.
   if (o.mostrar_insta) {
