@@ -49,7 +49,11 @@ pub fn salvar_chave(chave: &str) -> Result<(), String> {
 
 #[cfg(windows)]
 pub fn ler_chave() -> Option<String> {
-    entrada_cofre().ok()?.get_password().ok().filter(|c| !c.trim().is_empty())
+    entrada_cofre()
+        .ok()?
+        .get_password()
+        .ok()
+        .filter(|c| !c.trim().is_empty())
 }
 
 #[cfg(windows)]
@@ -107,7 +111,10 @@ pub fn caminho_ffmpeg() -> Option<PathBuf> {
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            for cand in [dir.join("ffmpeg.exe"), dir.join("resources").join("ffmpeg.exe")] {
+            for cand in [
+                dir.join("ffmpeg.exe"),
+                dir.join("resources").join("ffmpeg.exe"),
+            ] {
                 if cand.exists() {
                     return Some(cand);
                 }
@@ -117,9 +124,19 @@ pub fn caminho_ffmpeg() -> Option<PathBuf> {
     // PATH: testa executando -version uma vez só (a interface
     // consulta o estado várias vezes por segundo no progresso).
     static NO_PATH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let nome = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
+    let nome = if cfg!(windows) {
+        "ffmpeg.exe"
+    } else {
+        "ffmpeg"
+    };
     let achou = *NO_PATH.get_or_init(|| {
-        sem_janela(&mut Command::new(nome)).arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+        sem_janela(&mut Command::new(nome))
+            .arg("-version")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
     });
     if achou {
         return Some(PathBuf::from(nome));
@@ -136,7 +153,10 @@ struct ProgressoMotor {
 }
 static PROGRESSO_MOTOR: Mutex<Option<ProgressoMotor>> = Mutex::new(None);
 fn progresso_motor() -> ProgressoMotor {
-    PROGRESSO_MOTOR.lock().map(|g| g.clone().unwrap_or_default()).unwrap_or_default()
+    PROGRESSO_MOTOR
+        .lock()
+        .map(|g| g.clone().unwrap_or_default())
+        .unwrap_or_default()
 }
 fn definir_progresso(f: impl FnOnce(&mut ProgressoMotor)) {
     if let Ok(mut g) = PROGRESSO_MOTOR.lock() {
@@ -152,18 +172,27 @@ pub fn baixar_ffmpeg() -> Result<String, String> {
     // Só o ffmpeg.exe (build essentials da gyan.dev, a mesma de
     // antes), gzip de ~29,6 MB — em vez do pacote completo de
     // 119 MB com ffplay/ffprobe que o programa não usa.
-    const URL_MOTOR: &str = "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz";
+    const URL_MOTOR: &str =
+        "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz";
     if caminho_ffmpeg().is_some() {
         return Ok("motor de transmissão já está pronto".into());
     }
     if progresso_motor().baixando {
         return Err("o motor já está baixando — espera terminar".into());
     }
-    definir_progresso(|p| *p = ProgressoMotor { baixando: true, ..Default::default() });
+    definir_progresso(|p| {
+        *p = ProgressoMotor {
+            baixando: true,
+            ..Default::default()
+        }
+    });
     let resultado = baixar_motor_inner(URL_MOTOR);
     match &resultado {
         Ok(_) => definir_progresso(|p| p.baixando = false),
-        Err(e) => definir_progresso(|p| { p.baixando = false; p.erro = e.clone(); }),
+        Err(e) => definir_progresso(|p| {
+            p.baixando = false;
+            p.erro = e.clone();
+        }),
     }
     resultado
 }
@@ -172,14 +201,19 @@ pub fn baixar_ffmpeg() -> Result<String, String> {
 fn baixar_motor_inner(url: &str) -> Result<String, String> {
     use std::io::Read;
     let pasta = pasta_motor().ok_or("não achei a pasta do programa no Windows")?;
-    std::fs::create_dir_all(&pasta).map_err(|e| format!("não consegui criar a pasta do motor: {e}"))?;
+    std::fs::create_dir_all(&pasta)
+        .map_err(|e| format!("não consegui criar a pasta do motor: {e}"))?;
     let agente = ureq::AgentBuilder::new()
         .timeout_connect(std::time::Duration::from_secs(30))
         .timeout_read(std::time::Duration::from_secs(60))
         .build();
-    let resposta = agente.get(url).call()
-        .map_err(|e| format!("não consegui baixar o motor (confere a internet e tenta de novo): {e}"))?;
-    let total: u64 = resposta.header("Content-Length").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let resposta = agente.get(url).call().map_err(|e| {
+        format!("não consegui baixar o motor (confere a internet e tenta de novo): {e}")
+    })?;
+    let total: u64 = resposta
+        .header("Content-Length")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     definir_progresso(|p| p.total = total);
     let gz_tmp = pasta.join("ffmpeg.exe.gz.part");
     let exe_tmp = pasta.join("ffmpeg.exe.part");
@@ -190,10 +224,14 @@ fn baixar_motor_inner(url: &str) -> Result<String, String> {
         let mut buf = [0u8; 65536];
         let mut baixados: u64 = 0;
         loop {
-            let n = leitor.read(&mut buf)
+            let n = leitor
+                .read(&mut buf)
                 .map_err(|e| format!("o download do motor caiu no meio (tenta de novo): {e}"))?;
-            if n == 0 { break; }
-            arquivo.write_all(&buf[..n])
+            if n == 0 {
+                break;
+            }
+            arquivo
+                .write_all(&buf[..n])
                 .map_err(|e| format!("não consegui salvar o motor: {e}"))?;
             baixados += n as u64;
             definir_progresso(|p| p.baixados = baixados);
@@ -202,7 +240,8 @@ fn baixar_motor_inner(url: &str) -> Result<String, String> {
         if total > 0 && baixados < total {
             return Err("o download do motor veio incompleto — tenta de novo".into());
         }
-        let gz = std::fs::File::open(&gz_tmp).map_err(|e| format!("não consegui abrir o motor baixado: {e}"))?;
+        let gz = std::fs::File::open(&gz_tmp)
+            .map_err(|e| format!("não consegui abrir o motor baixado: {e}"))?;
         let mut dec = flate2::read::GzDecoder::new(gz);
         let mut exe = std::fs::File::create(&exe_tmp)
             .map_err(|e| format!("não consegui salvar o motor: {e}"))?;
@@ -237,6 +276,10 @@ pub fn baixar_ffmpeg() -> Result<String, String> {
 struct Processo {
     filho: Child,
     chave: String, // só em memória, para esconder dos logs
+    // Fila limitada para a thread escritora: enviar nunca bloqueia
+    // a interface; se o motor não acompanhar, erro claro em vez de
+    // programa travado ("não respondendo").
+    fila: std::sync::mpsc::SyncSender<Vec<u8>>,
 }
 
 static PROCESSO: Mutex<Option<Processo>> = Mutex::new(None);
@@ -289,16 +332,20 @@ pub fn estado_transmissao() -> EstadoTransmissao {
     }
 }
 
-pub fn iniciar(largura: u32, altura: u32, fps: u32, bitrate_kbps: u32) -> Result<EstadoTransmissao, String> {
+pub fn iniciar(
+    largura: u32,
+    altura: u32,
+    fps: u32,
+    bitrate_kbps: u32,
+) -> Result<EstadoTransmissao, String> {
     if estado_transmissao().transmitindo {
         return Ok(estado_transmissao());
     }
     let chave = ler_chave().ok_or(
         "chave de transmissão não guardada — cole a chave nos Ajustes (ela vai para o cofre do Windows)",
     )?;
-    let ffmpeg = caminho_ffmpeg().ok_or(
-        "motor de transmissão (FFmpeg) não encontrado — baixe pelo botão nos Ajustes",
-    )?;
+    let ffmpeg = caminho_ffmpeg()
+        .ok_or("motor de transmissão (FFmpeg) não encontrado — baixe pelo botão nos Ajustes")?;
     let qualidade = Qualidade::dentro_dos_limites(largura, altura, fps, bitrate_kbps);
     let destino = core::destino_rtmps(&chave);
     let mut filho = sem_janela(&mut Command::new(&ffmpeg))
@@ -323,18 +370,47 @@ pub fn iniciar(largura: u32, altura: u32, fps: u32, bitrate_kbps: u32) -> Result
         });
     }
     registrar_erro(String::new());
-    *PROCESSO.lock().unwrap_or_else(|e| e.into_inner()) = Some(Processo { filho, chave });
+    let mut stdin = filho
+        .stdin
+        .take()
+        .ok_or("motor de transmissão sem entrada")?;
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(16);
+    std::thread::spawn(move || {
+        while let Ok(bytes) = rx.recv() {
+            if stdin
+                .write_all(&bytes)
+                .and_then(|()| stdin.flush())
+                .is_err()
+            {
+                registrar_erro("a transmissão caiu ao enviar vídeo para o motor".into());
+                break;
+            }
+        }
+    });
+    *PROCESSO.lock().unwrap_or_else(|e| e.into_inner()) = Some(Processo {
+        filho,
+        chave,
+        fila: tx,
+    });
     Ok(estado_transmissao())
 }
 
-/// Recebe um pedaço da composição (WebM em base64) e repassa ao motor.
+/// Recebe um pedaço da composição (WebM em base64) e enfileira para
+/// a thread escritora. Nunca bloqueia: fila cheia = motor não
+/// acompanha = erro claro para a interface parar e avisar.
 pub fn enviar_pedaco(base64: &str) -> Result<(), String> {
     let bytes = core::decodificar_base64(base64)?;
-    let mut guarda = PROCESSO.lock().unwrap_or_else(|e| e.into_inner());
-    let processo = guarda.as_mut().ok_or("transmissão não está ligada")?;
-    let stdin = processo.filho.stdin.as_mut().ok_or("motor de transmissão sem entrada")?;
-    stdin.write_all(&bytes).and_then(|()| stdin.flush()).map_err(|e| {
-        let msg = format!("a transmissão caiu ao enviar vídeo: {e}");
+    let guarda = PROCESSO.lock().unwrap_or_else(|e| e.into_inner());
+    let processo = guarda.as_ref().ok_or("transmissão não está ligada")?;
+    processo.fila.try_send(bytes).map_err(|e| {
+        let msg = match e {
+            std::sync::mpsc::TrySendError::Full(_) => {
+                "o motor não acompanhou o vídeo (notebook sobrecarregado) — transmissão parada para o programa não travar; tente qualidade menor nos Ajustes".to_string()
+            }
+            std::sync::mpsc::TrySendError::Disconnected(_) => {
+                "a transmissão caiu (motor encerrou)".to_string()
+            }
+        };
         registrar_erro(msg.clone());
         msg
     })
@@ -343,8 +419,8 @@ pub fn enviar_pedaco(base64: &str) -> Result<(), String> {
 pub fn parar() -> EstadoTransmissao {
     let processo = PROCESSO.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(mut p) = processo {
-        // Fecha a entrada: o motor termina de enviar e encerra limpo.
-        drop(p.filho.stdin.take());
+        // Fecha a fila: a escritora fecha a entrada e o motor encerra.
+        drop(p.fila);
         for _ in 0..30 {
             match p.filho.try_wait() {
                 Ok(Some(_)) => break,

@@ -10,8 +10,7 @@
 
 /// Servidor RTMPS global da Kick (o mesmo para todos os canais;
 /// o que muda é a chave). Conferido na ajuda da Kick em 2026-12.
-pub const URL_RTMPS_KICK: &str =
-    "rtmps://fa723fc1b171.global-contribute.live-video.net:443/app";
+pub const URL_RTMPS_KICK: &str = "rtmps://fa723fc1b171.global-contribute.live-video.net:443/app";
 
 pub const BITRATE_MIN_KBPS: u32 = 1_000;
 pub const BITRATE_MAX_KBPS: u32 = 8_000;
@@ -47,10 +46,16 @@ impl Qualidade {
 }
 
 impl Default for Qualidade {
-    /// 1080p30 a 6.000 kbps: bonito sem fritar notebook fraco nem
-    /// exigir upload absurdo. 1080p60/8.000 fica como opção.
+    /// 720p30 a 3.500 kbps: padrão leve para notebook fraco não
+    /// travar (a interface ainda codifica VP8 antes). 1080p fica
+    /// como opção nos Ajustes.
     fn default() -> Self {
-        Self { largura: 1920, altura: 1080, fps: 30, bitrate_kbps: 6_000 }
+        Self {
+            largura: 1280,
+            altura: 720,
+            fps: 30,
+            bitrate_kbps: 3_500,
+        }
     }
 }
 
@@ -67,29 +72,54 @@ pub fn args_ffmpeg(q: &Qualidade, destino: &str) -> Vec<String> {
     let g = q.keyframe_quadros().to_string();
     vec![
         "-hide_banner".into(),
-        "-loglevel".into(), "warning".into(),
-        "-f".into(), "webm".into(),
-        "-i".into(), "pipe:0".into(),
-        "-map".into(), "0:v:0".into(),
-        "-map".into(), "0:a:0?".into(),
-        "-c:v".into(), "libx264".into(),
-        "-preset".into(), "veryfast".into(),
-        "-profile:v".into(), "main".into(),
-        "-pix_fmt".into(), "yuv420p".into(),
-        "-s".into(), format!("{}x{}", q.largura, q.altura),
-        "-r".into(), q.fps.to_string(),
-        "-b:v".into(), format!("{}k", q.bitrate_kbps),
-        "-minrate".into(), format!("{}k", q.bitrate_kbps),
-        "-maxrate".into(), format!("{}k", q.bitrate_kbps),
-        "-bufsize".into(), format!("{}k", q.bitrate_kbps * 2),
-        "-g".into(), g.clone(),
-        "-keyint_min".into(), g,
-        "-sc_threshold".into(), "0".into(),
-        "-c:a".into(), "aac".into(),
-        "-b:a".into(), format!("{AUDIO_KBPS}k"),
-        "-ar".into(), AUDIO_HZ.to_string(),
-        "-ac".into(), "2".into(),
-        "-f".into(), "flv".into(),
+        "-loglevel".into(),
+        "warning".into(),
+        "-f".into(),
+        "webm".into(),
+        "-i".into(),
+        "pipe:0".into(),
+        "-map".into(),
+        "0:v:0".into(),
+        "-map".into(),
+        "0:a:0?".into(),
+        "-c:v".into(),
+        "libx264".into(),
+        "-preset".into(),
+        "ultrafast".into(),
+        "-tune".into(),
+        "zerolatency".into(),
+        "-profile:v".into(),
+        "main".into(),
+        "-pix_fmt".into(),
+        "yuv420p".into(),
+        "-s".into(),
+        format!("{}x{}", q.largura, q.altura),
+        "-r".into(),
+        q.fps.to_string(),
+        "-b:v".into(),
+        format!("{}k", q.bitrate_kbps),
+        "-minrate".into(),
+        format!("{}k", q.bitrate_kbps),
+        "-maxrate".into(),
+        format!("{}k", q.bitrate_kbps),
+        "-bufsize".into(),
+        format!("{}k", q.bitrate_kbps * 2),
+        "-g".into(),
+        g.clone(),
+        "-keyint_min".into(),
+        g,
+        "-sc_threshold".into(),
+        "0".into(),
+        "-c:a".into(),
+        "aac".into(),
+        "-b:a".into(),
+        format!("{AUDIO_KBPS}k"),
+        "-ar".into(),
+        AUDIO_HZ.to_string(),
+        "-ac".into(),
+        "2".into(),
+        "-f".into(),
+        "flv".into(),
         destino.to_string(),
     ]
 }
@@ -149,10 +179,20 @@ mod tests {
     #[test]
     fn qualidade_respeita_limites_da_kick() {
         let q = Qualidade::dentro_dos_limites(3840, 2160, 120, 20_000);
-        assert_eq!((q.largura, q.altura, q.fps, q.bitrate_kbps), (1920, 1080, 60, 8_000));
+        assert_eq!(
+            (q.largura, q.altura, q.fps, q.bitrate_kbps),
+            (1920, 1080, 60, 8_000)
+        );
         let q = Qualidade::dentro_dos_limites(1920, 1080, 60, 8_000);
         assert_eq!(q.keyframe_quadros(), 120); // 2s a 60fps
         assert_eq!(Qualidade::default().keyframe_quadros(), 60); // 2s a 30fps
+        assert_eq!(
+            (
+                Qualidade::default().largura,
+                Qualidade::default().bitrate_kbps
+            ),
+            (1280, 3_500)
+        );
     }
 
     #[test]
@@ -173,6 +213,9 @@ mod tests {
         assert_eq!(decodificar_base64("aGVsbG8=").unwrap(), b"hello");
         assert_eq!(decodificar_base64("aGk=").unwrap(), b"hi");
         assert!(decodificar_base64("!!!").is_err());
-        assert_eq!(esconder_chave("erro em sk_123 aqui", "sk_123"), "erro em *** aqui");
+        assert_eq!(
+            esconder_chave("erro em sk_123 aqui", "sk_123"),
+            "erro em *** aqui"
+        );
     }
 }

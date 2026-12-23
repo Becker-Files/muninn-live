@@ -118,18 +118,24 @@ async fn baixar_atualizacao() -> Result<atualizacao::EstadoAtualizacao, String> 
 }
 
 #[tauri::command]
-fn iniciar_transmissao(
+async fn iniciar_transmissao(
     largura: u32,
     altura: u32,
     fps: u32,
     bitrate_kbps: u32,
 ) -> Result<transmissao::EstadoTransmissao, String> {
-    transmissao::iniciar(largura, altura, fps, bitrate_kbps)
+    tauri::async_runtime::spawn_blocking(move || {
+        transmissao::iniciar(largura, altura, fps, bitrate_kbps)
+    })
+    .await
+    .map_err(|e| format!("motor de transmissão interrompido: {e}"))?
 }
 
 #[tauri::command]
-fn enviar_pedaco_transmissao(dados_base64: String) -> Result<(), String> {
-    transmissao::enviar_pedaco(&dados_base64)
+async fn enviar_pedaco_transmissao(dados_base64: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || transmissao::enviar_pedaco(&dados_base64))
+        .await
+        .map_err(|e| format!("envio de vídeo interrompido: {e}"))?
 }
 
 #[tauri::command]

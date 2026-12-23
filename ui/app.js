@@ -16,7 +16,7 @@ const PADRAO = {
     frase_inicio: "A live já vai começar", frase_fim: "Valeu por assistir!",
     chave_pix: "", qr_pix_no_palco: false, meta_doacoes: 0,
     guias_zona_morta: true, inverter_corte: false, sensibilidade_corte: 5,
-    react_url: "", nome_jogo: "", qualidade_live: "1080p30",
+    react_url: "", nome_jogo: "", qualidade_live: "720p30",
     overlay: {
       accent: "#ff6d00", accent2: "#ff1744", opacidade: 0.92, radius: 14,
       fonte: "forte", espelhar: true, mostrar_cam: true, mostrar_chat: true,
@@ -48,7 +48,13 @@ function carregar() {
     };
   } catch { return structuredClone(PADRAO); }
 }
-function salvar() { localStorage.setItem("muninn-live-v2", JSON.stringify(S)); }
+let timerSalvar = null;
+function salvar() {
+  clearTimeout(timerSalvar);
+  timerSalvar = setTimeout(() => {
+    try { localStorage.setItem("muninn-live-v2", JSON.stringify(S)); } catch { /* cheio: segue */ }
+  }, 800);
+}
 
 const estado = {
   cena: "inicio", painel: null, aoVivo: false, inicioLive: null,
@@ -608,6 +614,7 @@ function alternarGravacao(destino) {
     estado.gravando = null;
     const url = URL.createObjectURL(new Blob(pedacos, { type: "video/webm" }));
     S.cortes.push({ titulo: `corte-${new Date().toLocaleTimeString("pt-BR")}`, destino, origem: "gravação manual", quando: new Date().toLocaleString("pt-BR"), url });
+    while (S.cortes.length > 30) { const velho = S.cortes.shift(); if (velho?.url) URL.revokeObjectURL(velho.url); }
     salvar(); renderCena();
   };
   estado.gravando = rec;
@@ -619,6 +626,7 @@ function alternarGravacao(destino) {
 
 function marcarCorte(origem = "marcador manual (tecla C)") {
   S.cortes.push({ titulo: `corte-${new Date().toLocaleTimeString("pt-BR")}`, destino: "instagram", origem, quando: new Date().toLocaleString("pt-BR") });
+  if (S.cortes.length > 30) S.cortes.splice(0, S.cortes.length - 30);
   salvar();
   mensagemSistema("Corte marcado — a Muninn prepara o vertical sozinha.");
   if (estado.cena === "insta") renderCena();
@@ -650,11 +658,13 @@ function mensagemSistema(texto) { adicionarMensagem("Muninn Live", texto, "siste
 
 function adicionarMensagem(autor, texto, tipo = "", plataforma = "Kick") {
   estado.mensagens.push({ autor, texto, tipo, plataforma });
+  if (estado.mensagens.length > 200) estado.mensagens.splice(0, estado.mensagens.length - 200);
   const caixa = $("#chatMensagens");
   const div = document.createElement("div");
   div.className = `msg ${tipo}`;
   div.innerHTML = `<span class="plat">${esc(plataforma)}</span><span class="autor">${esc(autor)}</span> ${esc(texto)}`;
   caixa.appendChild(div);
+  while (caixa.children.length > 100) caixa.firstChild.remove();
   caixa.scrollTop = caixa.scrollHeight;
   document.querySelectorAll(".chat-mini").forEach((el) => { el.outerHTML = chatMini(); });
 }
@@ -681,6 +691,7 @@ function receberMensagem(autor, texto, plataforma = "Kick") {
   const limpo = !/https?:\/\/|www\./i.test(texto) && texto.trim().length >= 3;
   if (limpo && (texto.includes("?") || /muninn/i.test(texto))) {
     estado.filaMuninn.push({ autor, texto });
+    if (estado.filaMuninn.length > 20) estado.filaMuninn.splice(0, estado.filaMuninn.length - 20);
     renderFila();
   }
   if (S.config.comandos_ligados) {
@@ -859,7 +870,7 @@ function encerrarLive() {
   estado.pessoasNestaLive.forEach((nome) => {
     if (S.pessoas[nome]) S.pessoas[nome].minutos += Math.round(resumo.duracao / 60);
   });
-  S.historico.push(resumo);
+  S.historico.push(resumo); if (S.historico.length > 30) S.historico.splice(0, S.historico.length - 30);
   salvar();
   pararTransmissao();
   estado.aoVivo = false; estado.inicioLive = null;
@@ -915,7 +926,7 @@ function mostrarResumo(r) {
 const QUALIDADES_LIVE = {
   "1080p60": { largura: 1920, altura: 1080, fps: 60, bitrate_kbps: 8000 },
   "1080p30": { largura: 1920, altura: 1080, fps: 30, bitrate_kbps: 6000 },
-  "720p30": { largura: 1280, altura: 720, fps: 30, bitrate_kbps: 4500 },
+  "720p30": { largura: 1280, altura: 720, fps: 30, bitrate_kbps: 3500 },
 };
 async function consultarTransmissao() {
   if (!inv) { estado.estadoTransmissao = null; return null; }
@@ -1022,9 +1033,9 @@ function iniciarMedidores() {
         clip.classList.toggle("ativo", !!ativo);
       }
     });
-    requestAnimationFrame(passo);
+    setTimeout(passo, 100);
   };
-  requestAnimationFrame(passo);
+  passo();
 }
 
 /* Composição do palco para transmissão (só o palco + overlay). */
@@ -1347,7 +1358,8 @@ function ligarOuvintesReact() {
   ouvintesReactLigados = true;
   const ouvir = window.__TAURI__.event.listen;
   ouvir("react-quadro", (ev) => {
-    const img = new Image();
+    if (!estado.reactQuadroImg) estado.reactQuadroImg = new Image();
+    const img = estado.reactQuadroImg;
     img.onload = () => { estado.reactQuadro = img; };
     img.src = `data:image/jpeg;base64,${ev.payload}`;
   });
@@ -1391,7 +1403,8 @@ function tocarPedacoAudio(payload, ganhoNome, campoProximo, ativo, ehMuninn = fa
         if (pico > 0.02) { estado.muninnNivelAte = Date.now() + 600; atualizarAvatarFalando(); }
       }
       const agora = estado.audioCtx.currentTime;
-      if ((estado[campoProximo] || 0) > agora + 1) estado[campoProximo] = agora + 0.08;
+      if ((estado[campoProximo] || 0) > agora + 0.5) return; // atrasado: descarta
+      if ((estado[campoProximo] || 0) < agora) estado[campoProximo] = agora + 0.08;
       const quando = Math.max(agora + 0.08, estado[campoProximo] || 0);
       fonte.start(quando);
       estado[campoProximo] = quando + buffer.duration;
@@ -1455,14 +1468,19 @@ async function iniciarTransmissao() {
   if (!est) return { ok: false, motivo: "motor de transmissão não respondeu" };
   if (!est.chave_guardada) return { ok: false, motivo: "chave da Kick ainda não guardada (Ajustes → Transmissão)" };
   if (!est.ffmpeg_pronto) return { ok: false, motivo: "motor de transmissão não baixado (Ajustes → Transmissão)" };
-  const q = QUALIDADES_LIVE[S.config.qualidade_live] || QUALIDADES_LIVE["1080p30"];
+  const q = QUALIDADES_LIVE[S.config.qualidade_live] || QUALIDADES_LIVE["720p30"];
   garantirAudio();
   const canvas = document.createElement("canvas");
   canvas.width = q.largura; canvas.height = q.altura;
   estado.canvasLive = canvas;
   const ctx = canvas.getContext("2d");
   desenharPalcoLive(ctx, q.largura, q.altura);
-  estado.timerDesenhoLive = setInterval(() => desenharPalcoLive(ctx, q.largura, q.altura), 1000 / q.fps);
+  let desenhando = false;
+  estado.timerDesenhoLive = setInterval(() => {
+    if (desenhando) return; // quadro atrasado é pulado, nunca acumula
+    desenhando = true;
+    try { desenharPalcoLive(ctx, q.largura, q.altura); } finally { desenhando = false; }
+  }, 1000 / q.fps);
   try {
     await inv("iniciar_transmissao", { largura: q.largura, altura: q.altura, fps: q.fps, bitrateKbps: q.bitrate_kbps });
   } catch (e) {
@@ -1475,9 +1493,17 @@ async function iniciarTransmissao() {
   const gravador = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: q.bitrate_kbps * 1000 } : undefined);
   estado.gravadorLive = gravador;
   estado.filaEnvio = Promise.resolve();
+  estado.pedacosPendentes = 0;
   gravador.ondataavailable = (ev) => {
     if (!ev.data || !ev.data.size) return;
+    estado.pedacosPendentes += 1;
+    if (estado.pedacosPendentes > 12) {
+      mensagemSistema("Transmissão parada: o notebook não acompanhou o vídeo. O programa continua respondendo — tente qualidade menor nos Ajustes.");
+      pararTransmissao().then(atualizarBotaoLive);
+      return;
+    }
     estado.filaEnvio = estado.filaEnvio.then(async () => {
+      estado.pedacosPendentes -= 1;
       const base64 = pedacoParaBase64(await ev.data.arrayBuffer());
       await inv("enviar_pedaco_transmissao", { dadosBase64: base64 });
     }).catch(async (e) => {
@@ -1487,15 +1513,27 @@ async function iniciarTransmissao() {
       atualizarBotaoLive();
     });
   };
-  gravador.start(250);
+  gravador.start(500);
   estado.transmitindo = true;
   document.body.classList.add("transmitindo");
+  clearInterval(estado.timerVigiaTransmissao);
+  estado.timerVigiaTransmissao = setInterval(async () => {
+    if (!estado.transmitindo) { clearInterval(estado.timerVigiaTransmissao); return; }
+    const est = await consultarTransmissao();
+    if (est && !est.transmitindo) {
+      clearInterval(estado.timerVigiaTransmissao);
+      mensagemSistema(`Transmissão caiu: ${est.ultimo_erro || "motor encerrou sem dizer o motivo"}. Você está fora do ar (modo teste).`);
+      await pararTransmissao();
+      atualizarBotaoLive();
+    }
+  }, 3000);
   sincronizarCapturaReact();
   sincronizarVozMuninn();
   atualizarGanhosLive();
   return { ok: true };
 }
 async function pararTransmissao() {
+  clearInterval(estado.timerVigiaTransmissao);
   const estava = estado.transmitindo;
   estado.transmitindo = false;
   document.body.classList.remove("transmitindo");
@@ -1506,6 +1544,8 @@ async function pararTransmissao() {
     try { estado.gravadorLive.stop(); } catch { /* já parou */ }
   }
   estado.gravadorLive = null;
+  if (estado.canvasLive) { estado.canvasLive.width = 0; estado.canvasLive.height = 0; estado.canvasLive = null; }
+  estado.reactQuadro = null;
   if (inv && estava) { try { await inv("parar_transmissao"); } catch { /* motor já caiu */ } }
 }
 
@@ -1733,8 +1773,8 @@ const PAINEIS = {
         <label>Qualidade
           <select id="qualidadeLive">
             <option value="1080p60" ${S.config.qualidade_live === "1080p60" ? "selected" : ""}>1080p60 · 8.000 kbps</option>
-            <option value="1080p30" ${S.config.qualidade_live === "1080p30" ? "selected" : ""}>1080p30 · 6.000 kbps (recomendado)</option>
-            <option value="720p30" ${S.config.qualidade_live === "720p30" ? "selected" : ""}>720p30 · 4.500 kbps</option>
+            <option value="1080p30" ${S.config.qualidade_live === "1080p30" ? "selected" : ""}>1080p30 · 6.000 kbps</option>
+            <option value="720p30" ${S.config.qualidade_live === "720p30" ? "selected" : ""}>720p30 · 3.500 kbps (recomendado, leve)</option>
           </select></label>
         <p style="color:var(--muted);font-size:13px">Servidor: rtmps://fa723fc1b171.global-contribute.live-video.net:443/app<br>
         A chave fica no Creator Dashboard da Kick, em Channel → Stream URL and Key. Nunca cole a chave no chat nem em arquivo — só aqui, que ela vai para o cofre do Windows. Título e categoria continuam definidos no painel da Kick.</p>
