@@ -63,4 +63,4 @@ Testes: `cargo test --manifest-path src-tauri/Cargo.toml`.
 Nenhuma credencial fica no código nem no repositório.
 
 Nota visual: ícone do Instagram segue o padrão alaranjado da dock,
-igual ao resto dos ícones. Sem modos/referências a satélites.
+igual ao resto dos ícones.
