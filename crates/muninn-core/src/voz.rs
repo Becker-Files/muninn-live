@@ -32,7 +32,7 @@ pub fn parece_muse(p: &ProcessoInfo) -> bool {
     // A pasta de dados do Muninn Live aparece na linha de comando
     // dos WebView2 dele — nunca é a voz da Muninn.
     let comando = p.comando.to_lowercase();
-    if comando.contains("muninn") {
+    if comando.contains("muninnlive") || comando.contains("muninn-live") {
         return false;
     }
     contem_muse(&nome) || contem_muse(&p.exe) || contem_muse(&comando)
@@ -54,9 +54,35 @@ fn eh_descendente(p: &ProcessoInfo, ancestral: u32, por_pid: &HashMap<u32, &Proc
     false
 }
 
-/// Raízes do app Muse para capturar (a captura inclui a árvore,
-/// então filho de outra raiz escolhida duplicaria o áudio).
-/// Exclui o próprio programa e toda a árvore dele.
+/// Todos os processos do app Muse para capturar um a um (sem
+/// incluir a árvore, para não duplicar): a voz da chamada pode sair
+/// de um filho WebView2 (renderer/utility de áudio) cuja linha de
+/// comando nem sempre denuncia o app — por isso filho de processo
+/// Muse também entra. Exclui o próprio programa e a árvore dele.
+/// Conferido no PC dele em 2026-12-23: capturar só a raiz com a
+/// árvore incluída deixou o medidor parado com a Muninn falando.
+pub fn processos_muse(processos: &[ProcessoInfo], meu_pid: u32) -> Vec<u32> {
+    let por_pid: HashMap<u32, &ProcessoInfo> =
+        processos.iter().map(|p| (p.pid, p)).collect();
+    let raizes: Vec<u32> = processos
+        .iter()
+        .filter(|p| p.pid != meu_pid && parece_muse(p) && !eh_descendente(p, meu_pid, &por_pid))
+        .map(|p| p.pid)
+        .collect();
+    processos
+        .iter()
+        .filter(|p| {
+            p.pid != meu_pid
+                && !eh_descendente(p, meu_pid, &por_pid)
+                && (raizes.contains(&p.pid)
+                    || raizes.iter().any(|r| eh_descendente(p, *r, &por_pid)))
+        })
+        .map(|p| p.pid)
+        .collect()
+}
+
+/// Raízes do app Muse (a captura inclui a árvore, então filho de
+/// outra raiz escolhida duplicaria o áudio).
 pub fn raizes_muse(processos: &[ProcessoInfo], meu_pid: u32) -> Vec<u32> {
     let por_pid: HashMap<u32, &ProcessoInfo> =
         processos.iter().map(|p| (p.pid, p)).collect();
@@ -128,5 +154,21 @@ mod tests {
         ];
         assert_eq!(raizes_muse(&processos, 100), vec![200]);
         assert!(raizes_muse(&processos[..1], 100).is_empty());
+    }
+
+    #[test]
+    fn captura_filho_de_audio_sem_muse_na_linha_de_comando() {
+        // A voz pode sair do filho utility/renderer do WebView2,
+        // sem "muse" na linha de comando dele; e o perfil do app
+        // pode ter "muninn" no caminho sem ser o Muninn Live.
+        let processos = vec![
+            proc(100, None, "muninn-live", "muninn-live.exe"),
+            proc(101, Some(100), "msedgewebview2", "msedgewebview2.exe --type=renderer --user-data-dir=C:\\x\\MuninnLive"),
+            proc(200, None, "msedgewebview2", "msedgewebview2.exe --user-data-dir=C:\\x\\Muse\\muninn"),
+            proc(201, Some(200), "msedgewebview2", "msedgewebview2.exe --type=utility --utility-sub-type=audio.mojom.AudioService"),
+            proc(202, Some(201), "msedgewebview2", "msedgewebview2.exe --type=renderer"),
+            proc(300, None, "brave", "brave.exe"),
+        ];
+        assert_eq!(processos_muse(&processos, 100), vec![200, 201, 202]);
     }
 }

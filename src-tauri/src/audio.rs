@@ -61,14 +61,14 @@ mod nativo {
                     .join(" "),
             })
             .collect();
-        muninn_core::voz::raizes_muse(&processos, std::process::id())
+        muninn_core::voz::processos_muse(&processos, std::process::id())
     }
 
     fn capturar_processo(app: tauri::AppHandle, pid: u32, parar: Arc<AtomicBool>) {
         use wasapi::{initialize_mta, AudioClient, Direction, SampleType, StreamMode, WaveFormat};
         let _ = initialize_mta();
         let resultado = (|| -> Result<(), String> {
-            let mut cliente = AudioClient::new_application_loopback_client(pid, true)
+            let mut cliente = AudioClient::new_application_loopback_client(pid, false)
                 .map_err(|e| e.to_string())?;
             let formato = WaveFormat::new(32, 32, &SampleType::Float, 48_000, 2, None);
             let modo = StreamMode::EventsShared {
@@ -85,6 +85,7 @@ mod nativo {
             cliente.start_stream().map_err(|e| e.to_string())?;
             let mut buffer = vec![0u8; 48_000 * 2 * 4];
             let mut acumulado: Vec<i16> = Vec::with_capacity(48_000 / 25 * 2 * 2);
+            let mut silenciosos = 0u32;
             while !parar.load(Ordering::SeqCst) {
                 let _ = evento.wait_for_event(200);
                 loop {
@@ -101,7 +102,12 @@ mod nativo {
                         acumulado.push((v.clamp(-1.0, 1.0) * i16::MAX as f32) as i16);
                     }
                     if acumulado.len() >= 48_000 / 25 * 2 {
-                        if VOZ_ATIVA.load(Ordering::SeqCst) {
+                        // Vários processos capturados: pedaço mudo só
+                        // vai 1 em cada 5, pra não afogar a interface;
+                        // com voz, vai todos (medidor reage na hora).
+                        let pico = acumulado.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
+                        silenciosos = if pico < 33 { silenciosos + 1 } else { 0 };
+                        if VOZ_ATIVA.load(Ordering::SeqCst) && (silenciosos == 0 || silenciosos % 5 == 0) {
                             let bytes: Vec<u8> =
                                 acumulado.iter().flat_map(|v| v.to_le_bytes()).collect();
                             let _ = app.emit(
@@ -144,7 +150,7 @@ mod nativo {
         }
         let parar_flag = Arc::new(AtomicBool::new(false));
         VOZ_ATIVA.store(true, Ordering::SeqCst);
-        for pid in &pids {
+        for pid in pids.iter().take(16) {
             let app = app.clone();
             let parar_flag = parar_flag.clone();
             let pid = *pid;

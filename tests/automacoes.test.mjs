@@ -84,8 +84,8 @@ assert.equal(saude.nivel, 1); // folga curta não desce (sem oscilar)
 R.passoSaude(saude, { cpu_programa: 5 }, true);
 assert.equal(saude.nivel, 0);
 assert.equal(R.qualidadeEfetiva("1080p60", 2), "1080p30");
-assert.equal(R.qualidadeEfetiva("1080p60", 3), "720p30");
-assert.equal(R.qualidadeEfetiva("720p30", 3), "720p30");
+assert.equal(R.qualidadeEfetiva("1080p60", 3), "540p30");
+assert.equal(R.qualidadeEfetiva("720p30", 3), "540p30");
 assert.ok(R.intervalosPorNivel(3).medidoresMs > R.intervalosPorNivel(0).medidoresMs);
 
 // 7) Suspeitos: voto por número/nome, troca atualiza, placar

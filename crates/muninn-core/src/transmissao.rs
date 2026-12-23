@@ -69,6 +69,47 @@ pub fn destino_rtmps(chave: &str) -> String {
 /// stdin (canvas + microfone/mistura) e sai H.264 CBR + AAC 48 kHz
 /// estéreo para a Kick. `destino` já vem com a chave embutida.
 pub fn args_ffmpeg(q: &Qualidade, destino: &str) -> Vec<String> {
+    args_ffmpeg_formato(q, destino, false)
+}
+
+/// `h264_pronto`: a interface já codificou H.264 (MediaRecorder
+/// MP4, muitas vezes com ajuda da GPU). Aí o FFmpeg só remuxa o
+/// vídeo (copy) e converte o áudio — sem a segunda codificação
+/// que saturava o notebook fraco. Sem isso, cai no caminho
+/// WebM/VP8 + libx264 ultrafast.
+pub fn args_ffmpeg_formato(q: &Qualidade, destino: &str, h264_pronto: bool) -> Vec<String> {
+    if h264_pronto {
+        return vec![
+            "-hide_banner".into(),
+            "-loglevel".into(),
+            "warning".into(),
+            "-fflags".into(),
+            "+genpts".into(),
+            "-f".into(),
+            "mp4".into(),
+            "-i".into(),
+            "pipe:0".into(),
+            "-map".into(),
+            "0:v:0".into(),
+            "-map".into(),
+            "0:a:0?".into(),
+            "-c:v".into(),
+            "copy".into(),
+            "-c:a".into(),
+            "aac".into(),
+            "-b:a".into(),
+            format!("{AUDIO_KBPS}k"),
+            "-ar".into(),
+            AUDIO_HZ.to_string(),
+            "-ac".into(),
+            "2".into(),
+            "-avoid_negative_ts".into(),
+            "make_zero".into(),
+            "-f".into(),
+            "flv".into(),
+            destino.to_string(),
+        ];
+    }
     let g = q.keyframe_quadros().to_string();
     vec![
         "-hide_banner".into(),
@@ -193,6 +234,20 @@ mod tests {
             ),
             (1280, 3_500)
         );
+    }
+
+    #[test]
+    fn args_h264_pronto_so_remuxa_sem_recodificar() {
+        let q = Qualidade::dentro_dos_limites(1920, 1080, 30, 6_000);
+        let args = args_ffmpeg_formato(&q, &destino_rtmps("sk_teste"), true);
+        let junto = args.join(" ");
+        assert!(junto.contains("-f mp4"));
+        assert!(junto.contains("-c:v copy"));
+        assert!(!junto.contains("libx264"));
+        assert!(junto.contains("-c:a aac"));
+        // caminho antigo continua recodificando
+        let junto2 = args_ffmpeg_formato(&q, &destino_rtmps("sk_teste"), false).join(" ");
+        assert!(junto2.contains("-f webm") && junto2.contains("libx264"));
     }
 
     #[test]

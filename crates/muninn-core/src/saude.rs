@@ -79,7 +79,7 @@ impl Degraus {
     }
 }
 
-pub const ORDEM_QUALIDADE: [&str; 3] = ["1080p60", "1080p30", "720p30"];
+pub const ORDEM_QUALIDADE: [&str; 4] = ["1080p60", "1080p30", "720p30", "540p30"];
 
 /// Qualidade efetiva conforme o degrau (a escolha salva não muda).
 pub fn qualidade_efetiva(escolhida: &str, nivel: u8) -> &'static str {
@@ -148,7 +148,7 @@ mod tests {
         assert_eq!(qualidade_efetiva("1080p60", 0), "1080p60");
         assert_eq!(qualidade_efetiva("1080p60", 2), "1080p30");
         assert_eq!(qualidade_efetiva("1080p60", 3), "720p30");
-        assert_eq!(qualidade_efetiva("720p30", 3), "720p30");
+        assert_eq!(qualidade_efetiva("720p30", 3), "540p30");
         assert_eq!(qualidade_efetiva("qualquer", 0), "720p30");
     }
 }

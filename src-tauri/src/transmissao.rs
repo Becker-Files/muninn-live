@@ -23,6 +23,18 @@ use serde::Serialize;
 pub const DESTINO: &str = "Kick";
 const SERVICO_COFRE: &str = "MuninnLive";
 const USUARIO_COFRE: &str = "chave-transmissao-kick";
+/// Nome fixo da credencial no cofre, igual em toda versão e
+/// instalador — atualizar o programa nunca muda onde a chave mora.
+const ALVO_COFRE: &str = "MuninnLive/chave-transmissao-kick";
+/// Nomes que versões anteriores podem ter usado no cofre. A leitura
+/// procura em todos e migra para o nome fixo, para a chave não
+/// "sumir" numa atualização.
+const ALVOS_ANTIGOS: [&str; 4] = [
+    "chave-transmissao-kick.MuninnLive",
+    "MuninnLive.chave-transmissao-kick",
+    "MuninnLive",
+    "chave-transmissao-kick",
+];
 
 pub fn estado() -> &'static str {
     "transmissao: RTMPS Kick nativa (chave no cofre do Windows, motor FFmpeg)"
@@ -31,9 +43,42 @@ pub fn estado() -> &'static str {
 /* ---------------- cofre do Windows ---------------- */
 
 #[cfg(windows)]
-fn entrada_cofre() -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICO_COFRE, USUARIO_COFRE)
+fn entrada_cofre(alvo: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new_with_target(alvo, SERVICO_COFRE, USUARIO_COFRE)
         .map_err(|e| format!("cofre do Windows indisponível: {e}"))
+}
+
+/// Lê a chave distinguindo "não existe" de "cofre falhou" — antes
+/// qualquer erro virava "não guardada" e a chave parecia ter sumido.
+/// Procura no nome fixo e nos nomes antigos; achando num antigo,
+/// migra para o fixo (sem apagar o antigo, para voltar de versão
+/// continuar funcionando).
+#[cfg(windows)]
+fn ler_chave_resultado() -> Result<Option<String>, String> {
+    let mut primeiro_erro: Option<String> = None;
+    for alvo in std::iter::once(ALVO_COFRE).chain(ALVOS_ANTIGOS) {
+        match entrada_cofre(alvo)?.get_password() {
+            Ok(c) if !c.trim().is_empty() => {
+                if alvo != ALVO_COFRE {
+                    if let Ok(entrada) = entrada_cofre(ALVO_COFRE) {
+                        let _ = entrada.set_password(c.trim());
+                    }
+                }
+                return Ok(Some(c.trim().to_string()));
+            }
+            Ok(_) => {}
+            Err(keyring::Error::NoEntry) => {}
+            Err(e) => {
+                if primeiro_erro.is_none() {
+                    primeiro_erro = Some(format!("cofre do Windows não respondeu: {e}"));
+                }
+            }
+        }
+    }
+    match primeiro_erro {
+        Some(e) => Err(e),
+        None => Ok(None),
+    }
 }
 
 #[cfg(windows)]
@@ -42,32 +87,44 @@ pub fn salvar_chave(chave: &str) -> Result<(), String> {
     if chave.len() < 8 {
         return Err("chave de transmissão curta demais — confira no painel da Kick".into());
     }
-    entrada_cofre()?
+    // Grava no nome fixo e também no nome que as versões antigas
+    // liam, e só confirma depois de reler do cofre.
+    entrada_cofre(ALVO_COFRE)?
         .set_password(chave)
-        .map_err(|e| format!("não consegui guardar a chave no cofre: {e}"))
+        .map_err(|e| format!("não consegui guardar a chave no cofre: {e}"))?;
+    if let Ok(antiga) = entrada_cofre(ALVOS_ANTIGOS[0]) {
+        let _ = antiga.set_password(chave);
+    }
+    match ler_chave_resultado()? {
+        Some(lida) if lida == chave => Ok(()),
+        _ => Err("a chave não ficou guardada no cofre — tente colar de novo".into()),
+    }
 }
 
 #[cfg(windows)]
 pub fn ler_chave() -> Option<String> {
-    entrada_cofre()
-        .ok()?
-        .get_password()
-        .ok()
-        .filter(|c| !c.trim().is_empty())
+    ler_chave_resultado().ok().flatten()
 }
 
 #[cfg(windows)]
 pub fn apagar_chave() -> Result<(), String> {
-    match entrada_cofre()?.delete_credential() {
-        Ok(()) => Ok(()),
-        Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("não consegui apagar a chave do cofre: {e}")),
+    let mut erro: Option<String> = None;
+    for alvo in std::iter::once(ALVO_COFRE).chain(ALVOS_ANTIGOS) {
+        match entrada_cofre(alvo)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => {}
+            Err(e) => erro = Some(format!("não consegui apagar a chave do cofre: {e}")),
+        }
     }
+    erro.map_or(Ok(()), Err)
 }
 
 #[cfg(not(windows))]
 pub fn salvar_chave(_chave: &str) -> Result<(), String> {
     Err("o cofre de chaves só existe no Windows".into())
+}
+#[cfg(not(windows))]
+fn ler_chave_resultado() -> Result<Option<String>, String> {
+    Ok(None)
 }
 #[cfg(not(windows))]
 pub fn ler_chave() -> Option<String> {
@@ -295,6 +352,7 @@ fn registrar_erro(texto: String) {
 pub struct EstadoTransmissao {
     pub transmitindo: bool,
     pub chave_guardada: bool,
+    pub chave_erro: String,
     pub ffmpeg_pronto: bool,
     pub url_servidor: String,
     pub ultimo_erro: String,
@@ -319,9 +377,14 @@ pub fn estado_transmissao() -> EstadoTransmissao {
             None => false,
         }
     };
+    let (chave_guardada, chave_erro) = match ler_chave_resultado() {
+        Ok(c) => (c.is_some(), String::new()),
+        Err(e) => (false, e),
+    };
     EstadoTransmissao {
         transmitindo,
-        chave_guardada: ler_chave().is_some(),
+        chave_guardada,
+        chave_erro,
         ffmpeg_pronto: caminho_ffmpeg().is_some(),
         url_servidor: core::URL_RTMPS_KICK.to_string(),
         ultimo_erro: ULTIMO_ERRO.lock().map(|e| e.clone()).unwrap_or_default(),
@@ -337,6 +400,7 @@ pub fn iniciar(
     altura: u32,
     fps: u32,
     bitrate_kbps: u32,
+    formato: &str,
 ) -> Result<EstadoTransmissao, String> {
     if estado_transmissao().transmitindo {
         return Ok(estado_transmissao());
@@ -349,7 +413,7 @@ pub fn iniciar(
     let qualidade = Qualidade::dentro_dos_limites(largura, altura, fps, bitrate_kbps);
     let destino = core::destino_rtmps(&chave);
     let mut filho = sem_janela(&mut Command::new(&ffmpeg))
-        .args(core::args_ffmpeg(&qualidade, &destino))
+        .args(core::args_ffmpeg_formato(&qualidade, &destino, formato == "h264"))
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())

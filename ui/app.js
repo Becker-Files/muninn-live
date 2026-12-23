@@ -73,7 +73,7 @@ const estado = {
   audioCtx: null, analisadores: {}, ganhosLive: null, filaEnvio: Promise.resolve(),
   medidoresAtivos: false,
   reactQuadro: null, reactCapturaAssinatura: "", reactAudioProximo: 0, reactIframe: null,
-  respostaMuninn: null, muninnNivelAte: 0, muninnAudioProximo: 0, vozMuninnAtiva: false,
+  respostaMuninn: null, muninnNivelAte: 0, muninnPico: 0, muninnPicoEm: 0, muninnAudioProximo: 0, vozMuninnAtiva: false,
   ultimoSomMic: Date.now(), silencioAtivo: false, ultimoRegistro: null,
   ducking: { fator: 1, ativo: false, ultimaVoz: 0 },
   boasVindasFeitas: new Set(), filaBoasVindas: [], ultimaBoasVindas: 0,
@@ -1204,6 +1204,7 @@ const QUALIDADES_LIVE = {
   "1080p60": { largura: 1920, altura: 1080, fps: 60, bitrate_kbps: 8000 },
   "1080p30": { largura: 1920, altura: 1080, fps: 30, bitrate_kbps: 6000 },
   "720p30": { largura: 1280, altura: 720, fps: 30, bitrate_kbps: 3500 },
+  "540p30": { largura: 960, altura: 540, fps: 30, bitrate_kbps: 2200 },
 };
 async function consultarTransmissao() {
   if (!inv) { estado.estadoTransmissao = null; return null; }
@@ -1362,6 +1363,7 @@ function iniciarMedidores() {
         clip.classList.toggle("ativo", !!ativo);
       }
     });
+    atualizarEstadoVozMixer();
     const elDuck = $("#duckingEstado");
     if (elDuck) elDuck.textContent = !S.config.volume_inteligente
       ? "Volume inteligente desligado."
@@ -1820,6 +1822,9 @@ function tocarPedacoAudio(payload, ganhoNome, campoProximo, ativo, ehMuninn = fa
       if (ehMuninn) {
         let pico = 0;
         for (let i = 0; i < amostras.length; i += 16) pico = Math.max(pico, Math.abs(amostras[i]) / 32768);
+        if (pico > estado.muninnPico || Date.now() - estado.muninnPicoEm > 10000) {
+          estado.muninnPico = pico; estado.muninnPicoEm = Date.now();
+        }
         if (pico > 0.02) { estado.muninnNivelAte = Date.now() + 600; atualizarAvatarFalando(); }
       }
       const agora = estado.audioCtx.currentTime;
@@ -1832,9 +1837,18 @@ function tocarPedacoAudio(payload, ganhoNome, campoProximo, ativo, ehMuninn = fa
 }
 function atualizarEstadoVozMixer() {
   const el = $("#vozMuninnEstado");
-  if (el) el.textContent = estado.vozMuninnEstado
+  if (!el) return;
+  let texto = estado.vozMuninnEstado
     || (estado.vozMuninnAtiva ? "capturando a voz da Muninn do app Muse"
       : "voz da Muninn: captura liga ao transmitir ou abrir o mixer");
+  if (estado.vozMuninnAtiva) {
+    // Pico real recebido: sem isso, "capturando" não prova nada —
+    // o medidor parado com ela falando foi o defeito de 2026-12-23.
+    texto += estado.muninnPicoEm && Date.now() - estado.muninnPicoEm < 15000
+      ? ` · pico da voz recebido: ${Math.round(estado.muninnPico * 100)}%`
+      : " · ainda sem sinal da voz (peça pra Muninn falar)";
+  }
+  if (el.textContent !== texto) el.textContent = texto;
 }
 async function sincronizarVozMuninn() {
   if (!inv || estado.vozTentando) return;
@@ -1941,16 +1955,21 @@ async function iniciarTransmissao() {
   desenharPalcoLive(ctx, q.largura, q.altura);
   estado.desenhoLive = { ctx, largura: q.largura, altura: q.altura, fpsBase: q.fps, desenhando: false };
   ligarTimerDesenhoLive();
+  // H.264 direto da interface (MP4) quando o WebView2 suporta:
+  // o FFmpeg só remuxa, sem a segunda codificação que travava o
+  // notebook. Sem suporte, cai no WebM/VP8 + recodificação leve.
+  const mime = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"]
+    .find((m) => window.MediaRecorder?.isTypeSupported(m));
+  const formato = mime && mime.startsWith("video/mp4") ? "h264" : "webm";
   try {
-    await inv("iniciar_transmissao", { largura: q.largura, altura: q.altura, fps: q.fps, bitrateKbps: q.bitrate_kbps });
+    await inv("iniciar_transmissao", { largura: q.largura, altura: q.altura, fps: q.fps, bitrateKbps: q.bitrate_kbps, formato });
   } catch (e) {
     clearInterval(estado.timerDesenhoLive);
     return { ok: false, motivo: String(e) };
   }
   const stream = canvas.captureStream(q.fps);
   if (estado.destinoLive) estado.destinoLive.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-  const mime = ["video/webm;codecs=vp8,opus", "video/webm"].find((m) => window.MediaRecorder?.isTypeSupported(m));
-  const gravador = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: q.bitrate_kbps * 1000 } : undefined);
+  const gravador = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: q.bitrate_kbps * 1000, audioBitsPerSecond: 160000 } : undefined);
   estado.gravadorLive = gravador;
   estado.filaEnvio = Promise.resolve();
   estado.pedacosPendentes = 0;
@@ -2366,6 +2385,7 @@ const PAINEIS = {
             <option value="1080p60" ${S.config.qualidade_live === "1080p60" ? "selected" : ""}>1080p60 · 8.000 kbps</option>
             <option value="1080p30" ${S.config.qualidade_live === "1080p30" ? "selected" : ""}>1080p30 · 6.000 kbps</option>
             <option value="720p30" ${S.config.qualidade_live === "720p30" ? "selected" : ""}>720p30 · 3.500 kbps (recomendado, leve)</option>
+            <option value="540p30" ${S.config.qualidade_live === "540p30" ? "selected" : ""}>540p30 · 2.200 kbps (notebook fraco)</option>
           </select></label>
         <p style="color:var(--muted);font-size:13px">Servidor: rtmps://fa723fc1b171.global-contribute.live-video.net:443/app<br>
         A chave fica no Creator Dashboard da Kick, em Channel → Stream URL and Key. Nunca cole a chave no chat nem em arquivo — só aqui, que ela vai para o cofre do Windows. Título e categoria continuam definidos no painel da Kick.</p>
@@ -2428,7 +2448,7 @@ const PAINEIS = {
       if (!el) return null;
       const est = await consultarTransmissao();
       el.textContent = !est ? "motor de transmissão não respondeu (fora do programa desktop?)"
-        : `Chave: ${est.chave_guardada ? "guardada no cofre ✓" : "não guardada"} · Motor: ${est.ffmpeg_pronto ? "pronto ✓" : est.motor_baixando ? "baixando…" : "não baixado"}${est.motor_erro && !est.ffmpeg_pronto ? ` · Erro: ${est.motor_erro}` : ""}${est.ultimo_erro ? ` · Último erro: ${est.ultimo_erro}` : ""}`;
+        : `Chave: ${est.chave_guardada ? "guardada no cofre ✓" : est.chave_erro ? `cofre não respondeu (${est.chave_erro})` : "não guardada"} · Motor: ${est.ffmpeg_pronto ? "pronto ✓" : est.motor_baixando ? "baixando…" : "não baixado"}${est.motor_erro && !est.ffmpeg_pronto ? ` · Erro: ${est.motor_erro}` : ""}${est.ultimo_erro ? ` · Último erro: ${est.ultimo_erro}` : ""}`;
       const btnMotor = $("#btnBaixarMotor");
       const caixa = $("#progressoMotor");
       if (est && est.motor_baixando) {

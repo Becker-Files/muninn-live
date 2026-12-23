@@ -140,11 +140,11 @@ const RegrasMuninn = (() => {
     } else { saude.acima = 0; saude.abaixo = 0; }
     return saude;
   }
-  const ORDEM_QUALIDADE = ["1080p60", "1080p30", "720p30"];
+  const ORDEM_QUALIDADE = ["1080p60", "1080p30", "720p30", "540p30"];
   function qualidadeEfetiva(escolhida, nivelSaude) {
     const i = ORDEM_QUALIDADE.indexOf(escolhida);
     if (i < 0) return "720p30";
-    const descer = nivelSaude >= 3 ? 2 : nivelSaude >= 2 ? 1 : 0;
+    const descer = nivelSaude >= 3 ? 3 : nivelSaude >= 2 ? 1 : 0; // pressão máxima: direto pro degrau leve
     return ORDEM_QUALIDADE[Math.min(ORDEM_QUALIDADE.length - 1, i + descer)];
   }
   function intervalosPorNivel(nivel) {

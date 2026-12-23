@@ -127,9 +127,10 @@ async fn iniciar_transmissao(
     altura: u32,
     fps: u32,
     bitrate_kbps: u32,
+    formato: String,
 ) -> Result<transmissao::EstadoTransmissao, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        transmissao::iniciar(largura, altura, fps, bitrate_kbps)
+        transmissao::iniciar(largura, altura, fps, bitrate_kbps, &formato)
     })
     .await
     .map_err(|e| format!("motor de transmissão interrompido: {e}"))?
