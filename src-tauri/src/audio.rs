@@ -94,7 +94,7 @@ mod nativo {
                 let _ = evento.wait_for_event(200);
                 loop {
                     let tamanho = captura.get_next_packet_size().map_err(|e| e.to_string())?;
-                    if tamanho == 0 {
+                    if tamanho.unwrap_or(0) == 0 {
                         break;
                     }
                     let (lidos, _info) = captura
