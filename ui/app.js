@@ -46,7 +46,7 @@ const estado = {
   semMic: false, mesaFoco: 0, mesasAcao: new Set(),
   streamCamera: null, streamTela: null, mensagens: [],
   cooldowns: {}, filaMuninn: [], entradas: 0, saidas: 0, pico: 0,
-  alertasContagem: 0, perguntas: 0, timerFim: null, timerVerif: null,
+  alertasContagem: 0, perguntas: 0, timerFim: null, timerVerif: null, falandoAte: 0,
   gravando: null, eventosTikTok: [],
 };
 
@@ -132,6 +132,8 @@ function alternarSemMic() {
   $("#muninnAssumiu").classList.toggle("oculto", !estado.semMic && estado.cena !== "pausa");
   if (estado.semMic) mensagemSistema("Muninn assumiu o chat enquanto você está sem mic.");
   montarDock(); renderFila();
+  if (["jogo", "poker", "react", "camera", "pausa", "vibecode"].includes(estado.cena)) renderCena();
+  else atualizarAvatarFalando();
 }
 
 /* ---------- câmera e captura ---------- */
@@ -154,17 +156,30 @@ function anexarStreams() {
   document.querySelectorAll("video[data-stream=camera]").forEach((v) => { if (estado.streamCamera) v.srcObject = estado.streamCamera; });
   document.querySelectorAll("video[data-stream=tela]").forEach((v) => { if (estado.streamTela) v.srcObject = estado.streamTela; });
 }
-function caixaWebcam(largura = 480, fluida = false) {
-  const altura = Math.round(largura * 9 / 16);
-  const estiloCaixa = fluida ? "width:100%;aspect-ratio:16/9" : `width:${largura}px;max-width:100%;height:${altura}px`;
-  const estiloMeta = fluida ? "width:100%" : `width:${largura}px;max-width:100%`;
+/* Avatar circular da Muninn no palco. Só imagem/animação — sem voz interna:
+   quem fala é a Muninn real. O estado "falando" acende no agradecimento/
+   alerta e enquanto ela assume o chat (Sem mic/Pausa). */
+function muninnFalandoAgora() {
+  return Date.now() < estado.falandoAte || estado.semMic || estado.cena === "pausa";
+}
+function avatarMuninn(classeExtra = "") {
+  return `<div class="avatar-muninn ${classeExtra}${muninnFalandoAgora() ? " falando" : ""}" title="Muninn" aria-label="Muninn">M<span class="barrinhas" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
+}
+function atualizarAvatarFalando() {
+  const falando = muninnFalandoAgora();
+  document.querySelectorAll(".avatar-muninn").forEach((el) => el.classList.toggle("falando", falando));
+}
+function caixaWebcam() {
+  // Webcam sempre com 100% da coluna dela; a coluna vale 25% da largura do
+  // palco (480×270 numa live 1080p), então a câmera acompanha a janela.
   return `<div>
-    <div class="webcam-caixa" style="${estiloCaixa}">
+    <div class="webcam-caixa" style="width:100%;aspect-ratio:16/9">
       ${estado.streamCamera ? `<video data-stream="camera" autoplay muted playsinline></video>`
         : `<div class="sem-camera">câmera desligada<br><button data-acao="camera">Ligar câmera</button></div>`}
       <div class="insta-selo"><span class="ig">◎</span> @${esc(S.config.instagram)}</div>
+      ${avatarMuninn("avatar-webcam")}
     </div>
-    ${S.config.meta_ligada ? `<div class="meta-compacta" style="${estiloMeta}">
+    ${S.config.meta_ligada ? `<div class="meta-compacta" style="width:100%">
       Meta Instagram ${S.config.meta_atual}/${S.config.meta_objetivo}
       <div class="barra-meta"><div style="width:${Math.min(100, S.config.meta_atual * 100 / Math.max(1, S.config.meta_objetivo))}%"></div></div></div>` : ""}
   </div>`;
@@ -174,7 +189,7 @@ function chatMini() {
   return `<div class="chat-mini">${ultimas.map((m) => `<div><strong style="color:var(--laranja)">${esc(m.autor)}</strong> ${esc(m.texto)}</div>`).join("") || "<div style='color:var(--muted)'>chat da Kick</div>"}</div>`;
 }
 function colunaDireita() {
-  return `<div class="coluna-direita">${caixaWebcam(480)}${chatMini()}</div>`;
+  return `<div class="coluna-direita">${caixaWebcam()}${chatMini()}</div>`;
 }
 function telaGrande(rotulo) {
   return `<div class="tela-grande">
@@ -205,16 +220,16 @@ function renderCena() {
           Meta Instagram ${S.config.meta_atual}/${S.config.meta_objetivo}
           <div class="barra-meta"><div style="width:${Math.min(100, S.config.meta_atual * 100 / Math.max(1, S.config.meta_objetivo))}%"></div></div></div>` : ""}
       </div>
-      <div class="avatar-cena" title="Muninn">M</div>
+      ${avatarMuninn("avatar-cena")}
       <div class="chat-sobreposto">${chatMini()}</div>
     </div>`;
   } else if (c === "pausa") {
-    palco.innerHTML = `<div class="cena" style="align-items:center;justify-content:center;gap:16px;padding:16px">
-      <div>${caixaWebcam(640)}<p style="text-align:center;color:var(--laranja);font-weight:700">Pausa — a Muninn está segurando o chat</p></div>
-      <div style="width:340px;align-self:stretch;display:flex">${chatMini()}</div></div>`;
+    palco.innerHTML = `<div class="cena" style="align-items:center;justify-content:center;padding:16px">
+      <div style="width:calc(25% + 8px);flex:none;display:flex;flex-direction:column;gap:6px">${caixaWebcam()}${chatMini()}
+      <p style="text-align:center;color:var(--laranja);font-weight:700;margin:4px 0 0">Pausa — a Muninn está segurando o chat</p></div></div>`;
   } else if (c === "jogo") {
     palco.innerHTML = `<div class="cena cena-jogo">${telaGrande("captura do jogo")}
-      <div class="coluna-jogo">${caixaWebcam(400, true)}${chatMini()}</div></div>`;
+      <div class="coluna-jogo">${caixaWebcam()}${chatMini()}</div></div>`;
   } else if (c === "vibecode") {
     palco.innerHTML = `<div class="cena">${telaGrande("captura do que está sendo construído")}${colunaDireita()}</div>`;
   } else if (c === "poker") {
@@ -245,10 +260,12 @@ function renderCena() {
       </div>${colunaDireita()}</div>`;
   } else if (c === "insta" || c === "tiktok") {
     renderVertical(c);
+    atualizarAvatarFalando();
     return;
   }
   ligarAcoesPalco();
   anexarStreams();
+  atualizarAvatarFalando();
 }
 
 function embedReact(url) {
@@ -465,14 +482,15 @@ $("#chatForm").addEventListener("submit", (e) => {
 
 function mostrarAlerta(texto) {
   estado.alertasContagem += 1;
+  estado.falandoAte = Date.now() + 5000;
   const faixa = $("#alertaFaixa");
-  faixa.innerHTML = `<span class="avatar-mini falando">M</span><span>${esc(texto)}</span>`;
+  faixa.innerHTML = `${avatarMuninn("avatar-alerta")}<span>${esc(texto)}</span>`;
   faixa.classList.remove("oculto");
-  $("#avatarTopo").classList.add("falando");
+  atualizarAvatarFalando();
   clearTimeout(mostrarAlerta._t);
   mostrarAlerta._t = setTimeout(() => {
     faixa.classList.add("oculto");
-    $("#avatarTopo").classList.remove("falando");
+    atualizarAvatarFalando();
   }, 5000);
 }
 

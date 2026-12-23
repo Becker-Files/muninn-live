@@ -16,9 +16,21 @@ input,select,textarea{font:inherit;background:#171210;color:var(--texto);border:
 
 #topo{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--borda);background:rgba(33,26,21,.85)}
 .marca{display:flex;align-items:center;gap:10px}
-.avatar-mini{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb37a,var(--laranja) 60%,var(--laranja-escuro));display:grid;place-items:center;font-weight:800;color:#241207}
-.avatar-mini.falando{animation:falando .5s ease-in-out infinite alternate;box-shadow:0 0 0 3px rgba(255,140,66,.45)}
+.avatar-muninn{position:relative;flex:none;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb37a,var(--laranja) 60%,var(--laranja-escuro));display:grid;place-items:center;font-weight:800;color:#241207}
+.avatar-mini{width:32px;height:32px}
+.avatar-alerta{width:36px;font-size:16px}
+.avatar-webcam{position:absolute;top:10px;right:10px;width:15%;min-width:38px;z-index:6;border:2px solid rgba(255,255,255,.35);font-size:clamp(16px,1.6vw,24px)}
+.avatar-muninn.falando{animation:falando .5s ease-in-out infinite alternate;box-shadow:0 0 0 3px rgba(255,140,66,.45)}
+.avatar-muninn.falando::after{content:"";position:absolute;inset:-5px;border:2px solid var(--laranja);border-radius:50%;pointer-events:none;animation:anel-falando 1s ease-out infinite}
 @keyframes falando{from{transform:scale(1)}to{transform:scale(1.12) rotate(-3deg)}}
+@keyframes anel-falando{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.2);opacity:0}}
+.barrinhas{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);display:flex;gap:2px;align-items:flex-end;height:16px;padding:3px 5px;background:rgba(20,16,13,.88);border:1px solid rgba(255,140,66,.55);border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none}
+.barrinhas i{display:block;width:3px;height:10px;background:var(--laranja);border-radius:2px;transform-origin:bottom;transform:scaleY(.35)}
+.avatar-muninn.falando .barrinhas{opacity:1}
+.avatar-muninn.falando .barrinhas i{animation:barrinha .45s ease-in-out infinite alternate}
+.avatar-muninn.falando .barrinhas i:nth-child(2){animation-delay:.15s}
+.avatar-muninn.falando .barrinhas i:nth-child(3){animation-delay:.3s}
+@keyframes barrinha{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
 .topo-acoes{display:flex;gap:10px;align-items:center}
 .relogio{font-variant-numeric:tabular-nums;color:var(--muted)}
 #seloEstado.ao-vivo{color:#fff;background:var(--vermelho);border-color:var(--vermelho);font-weight:700}
@@ -73,23 +85,30 @@ td,th{padding:5px 6px;border-bottom:1px solid var(--borda);text-align:left}
 .webcam-caixa{position:relative;background:#241a13;border-radius:12px;overflow:hidden;flex:none}
 .webcam-caixa video{width:100%;height:100%;object-fit:cover;display:block}
 .sem-camera{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:12px}
-.insta-selo{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;align-items:center;background:rgba(0,0,0,.55);padding:4px 12px;border-radius:999px;font-size:15px;font-weight:600;z-index:5}
+.insta-selo{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;align-items:center;background:rgba(0,0,0,.55);padding:4px 12px;border-radius:999px;font-size:15px;font-weight:600;z-index:5;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden}
 .insta-selo .ig{color:var(--laranja);font-weight:800;font-size:17px}
 .meta-compacta{margin-top:6px;font-size:12px;color:var(--muted)}
-.coluna-direita{display:flex;flex-direction:column;gap:6px;padding:12px 12px 12px 0}
+/* Coluna da webcam = 25% da largura do palco (480×270 em 1080p); o +12px
+   compensa o padding da direita, então webcam e chat embaixo dela ficam
+   com exatamente 25% e as bordas alinhadas. */
+.coluna-direita{width:calc(25% + 12px);flex:none;display:flex;flex-direction:column;gap:6px;padding:12px 12px 12px 0;min-height:0}
+.coluna-direita .chat-mini{flex:none}
 .cena-camera{position:absolute;inset:0}
 .camera-cheia{position:absolute;inset:0;background:#241a13;overflow:hidden}
 .camera-cheia video{width:100%;height:100%;object-fit:cover;display:block}
 .camera-cheia .meta-compacta{position:absolute;left:12px;bottom:48px;width:280px;max-width:60%;margin:0;background:rgba(0,0,0,.55);border-radius:10px;padding:6px 10px;color:var(--texto);z-index:5}
-.avatar-cena{position:absolute;top:12px;right:12px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb37a,var(--laranja) 60%,var(--laranja-escuro));display:grid;place-items:center;font-weight:800;font-size:22px;color:#241207;border:2px solid rgba(255,255,255,.35);z-index:6}
-.chat-sobreposto{position:absolute;right:12px;bottom:12px;width:320px;max-width:42%;max-height:46%;display:flex;z-index:6}
-.chat-sobreposto .chat-mini{width:100%}
-.chat-mini{background:rgba(20,16,13,.85);border:1px solid var(--borda);border-radius:12px;padding:8px 10px;font-size:13px;flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
+.avatar-cena{position:absolute;top:12px;right:12px;width:clamp(52px,5%,72px);font-size:22px;border:2px solid rgba(255,255,255,.35);z-index:6}
+.chat-sobreposto{position:absolute;right:12px;bottom:12px;width:25%;display:flex;z-index:6}
+/* Chat pequeno embaixo da webcam: mesma largura dela (bordas alinhadas),
+   altura de 480×190 na escala 1080p, só as últimas mensagens. */
+.chat-mini{background:rgba(20,16,13,.85);border:1px solid var(--borda);border-radius:12px;padding:8px 10px;font-size:13px;flex:none;width:100%;aspect-ratio:480/190;max-height:42%;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
 .tela-grande{flex:1;min-width:0;position:relative;background:#0d0b09;margin:12px;border-radius:14px;overflow:hidden;display:grid;place-items:center;color:var(--muted)}
-.cena-jogo{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;padding:12px}
+/* 25% do palco: a % da grade é sobre a área interna (palco − 24px de
+   padding), por isso o +6px para a coluna fechar em 25% do palco. */
+.cena-jogo{display:grid;grid-template-columns:minmax(0,1fr) calc(25% + 6px);gap:12px;padding:12px}
 .cena-jogo .tela-grande{margin:0}
 .coluna-jogo{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
-.coluna-jogo .chat-mini{flex:1;min-height:0}
+.coluna-jogo .chat-mini{flex:none}
 .tela-grande video,.tela-grande iframe{width:100%;height:100%;object-fit:contain;border:0}
 .mesas-coluna{display:flex;flex-direction:column;gap:8px;padding:12px 0 12px 12px;width:150px;flex:none}
 .mesa-mini{flex:1;border-radius:12px;background:radial-gradient(ellipse at center,#1e6b3a,#0f3d20);border:2px solid #2b211a;display:grid;place-items:center;color:#dff5e4;font-size:12px;cursor:pointer;text-align:center;padding:4px}
