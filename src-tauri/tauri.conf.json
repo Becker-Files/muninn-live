@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MuninnLive",
+  "version": "0.1.0",
+  "identifier": "com.beckerfiles.muninnlive",
+  "build": { "frontendDist": "../ui" },
+  "app": { "windows": [{ "title": "Muninn Live", "width": 1280, "height": 800 }] },
+  "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.ico"] }
+}

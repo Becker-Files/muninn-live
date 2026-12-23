@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Muninn Live</title>
+<style>body{margin:0;font-family:system-ui;background:#14100d;color:#f5ede6;display:grid;place-items:center;height:100vh}
+.card{text-align:center}.logo{font-size:64px}h1{color:#ff8c42;margin:.2em 0}p{opacity:.8}</style></head>
+<body><div class="card"><div class="logo">🐦‍⬛</div><h1>Muninn Live</h1>
+<p>Esqueleto em Rust (Tauri). Interface completa entra na próxima fase.</p>
+<p id="estado">carregando estado…</p></div>
+<script>
+const inv = window.__TAURI__?.core?.invoke;
+if (inv) inv('estado').then(s=>document.getElementById('estado').textContent=s).catch(()=>{});
+else document.getElementById('estado').textContent='motor Rust conectado na versão desktop';
+</script></body></html>

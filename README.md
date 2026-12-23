@@ -1,108 +1,63 @@
-# Muninn Live (Python)
+# Muninn Live (Rust)
 
 Estúdio de live do Muninn: pôquer (Spin & Go / satélites), jogo, react e
 vibe code, transmitindo para a **Kick**, com cortes automáticos para o
 **Instagram** (@becker.files).
 
-Este repositório é a versão desktop em **Python**. A interface visual
-aprovada no Space web (cenas Pôquer/Jogo/React/Vibe Code/Instagram, dock
-laranja, meta compacta, @ pequeno embaixo da webcam) é reaproveitada como
-interface web dentro de uma janela desktop (pywebview). O Python é o motor:
-captura, composição, transmissão, chat, mesas, cortes e atualização.
+Versão desktop em **Rust + Tauri**: interface web (a aprovada no Space:
+cenas Pôquer/Jogo/React/Vibe Code/Instagram, dock laranja, meta compacta,
+@ pequeno embaixo da webcam) dentro de janela desktop leve, motor em Rust.
+Escolhido porque o notebook é fraco: Rust ocupa bem menos memória e
+processador que a versão Python anterior, que esta substitui.
 
 > **Regra dura (política do CoinPoker):** nunca analisar mão ao vivo nem
 > sugerir jogada com o cliente de pôquer aberto. Análise de mão só depois
 > da sessão, com o cliente fechado. Cortes são pós-mão/pós-sessão.
 
-## Baixar e usar (sem instalar nada)
+## Baixar e usar (sem instalar nada além do programa)
 
-Não precisa instalar Python nem dependência nenhuma:
+1. Aba **Releases** (versões) ou **Actions** (execução manual) no GitHub.
+2. Baixe o instalador/`MuninnLive.exe`, instale/abra. Dois cliques.
+3. SmartScreen pode avisar (sem assinatura digital ainda):
+   **Mais informações → Executar assim mesmo**.
 
-1. Abra a aba **Releases** deste repositório no GitHub.
-2. Baixe o **`MuninnLive.exe`** da versão mais recente.
-3. Dê dois cliques. Pronto — tudo que o programa precisa já vai dentro
-   do próprio executável.
-
-> **Aviso do Windows SmartScreen:** como o executável ainda não tem
-> assinatura digital, o Windows pode mostrar "O Windows protegeu o
-> computador" na primeira vez. É esperado para programa novo sem
-> assinatura. Para abrir: clique em **Mais informações** →
-> **Executar assim mesmo**.
-
-O `.exe` é gerado automaticamente pelo GitHub Actions
-(`.github/workflows/build-windows.yml`) numa máquina Windows da nuvem a
-cada versão marcada com tag `v*`, e publicado na Release — é de lá que
-a atualização automática busca versões novas. Ninguém precisa compilar
-nada na mão.
+O executável é gerado pelo GitHub Actions
+(`.github/workflows/build-windows.yml`) numa máquina Windows da nuvem.
 
 ## Arquitetura
 
 ```
-Janela desktop (pywebview)
-└── Interface web (cenas, dock, overlay)  ← reaproveitada do Space
-        │  ponte JS <-> Python
-Motor Python (src/muninn_live/)
-├── app.py          ponto de entrada: janela + ponte com a interface
-├── captura.py      câmera, tela e janelas (mesas do cliente)
-├── audio.py        microfone, mixagem e detecção de reação (grito/risada)
-├── transmissao.py  composição -> FFmpeg -> RTMP para a Kick
-├── chat_kick.py    chat real da Kick: leitura, comandos, moderação
-├── mesas.py        detecção das mesas, foco por ação/mouse (máx. 8)
-├── cortes.py       cortes automáticos 9:16 p/ Instagram + legenda
-├── atualizacao.py  checagem de versão no GitHub Releases
-└── config.py       configurações locais e segredos (cofre do Windows)
+Janela desktop (Tauri, WebView2)
+└── Interface web (ui/)  ← reaproveitada do Space
+        │  ponte JS <-> Rust (commands)
+Motor Rust (src-tauri/src/)
+├── lib.rs          janela + commands p/ interface
+├── captura.rs      câmera, tela e janelas (mesas do cliente)
+├── audio.rs        microfone, mixagem, detecção de reação
+├── transmissao.rs  composição -> FFmpeg -> RTMP p/ Kick
+├── chat_kick.rs    chat real, comandos (cooldown 10s), moderação
+├── mesas.rs        foco: ação > mouse > primeira (máx. 8)
+├── cortes.rs       cortes 9:16 1080x1920 + legenda, timelapse
+├── atualizacao.rs  GitHub Releases
+└── config.rs       preferências; segredos no cofre do Windows
 ```
 
-Princípio de design: **automação máxima, tela mínima.** Se a Muninn escolhe
-sozinha velocidade, legenda, reação do chat e cortes, o usuário não precisa
-ver esses controles. A aba Instagram mostra só os cortes prontos.
-
-## Como rodar (esqueleto)
-
-Requer Python 3.11+.
-
-```bash
-python -m venv .venv
-# Windows:  .venv\Scripts\activate
-# Linux:    source .venv/bin/activate
-pip install -r requirements.txt   # vazio por enquanto: só biblioteca padrão
-PYTHONPATH=src python -m muninn_live
-```
-
-No Windows (PowerShell):
-
-```powershell
-$env:PYTHONPATH = "src"
-python -m muninn_live
-```
-
-O esqueleto só imprime o estado dos módulos; nenhuma captura, transmissão
-ou login acontece nesta fase. **Nenhuma credencial ou chave de transmissão
-fica no código** — a chave da Kick e tokens vão para o cofre de credenciais
-do Windows (ver `config.py`), nunca para o repositório.
+Princípio: **automação máxima, tela mínima.** Aba Instagram só com cortes
+prontos. Meta de seguidores do Instagram nasce desligada.
 
 ## Plano de fases
 
-1. **Esqueleto** (esta fase): estrutura, módulos, configuração, testes.
-2. **Câmera/microfone/tela nativos**: captura real no Windows, fora da
-   página embutida que bloqueava as permissões no Space.
-3. **RTMP para a Kick**: composição das cenas + FFmpeg, chave no cofre.
-4. **Chat real da Kick**: leitura, comandos (`!instagram`, `!pix`,
-   `!horario`, `!uptime`, `!comandos`), curadoria pela Muninn, palavra de
-   ativação "Muninn" e "Muninn, clipa isso".
-5. **Mesas e foco**: detectar as janelas do cliente (2/4/6/8 mesas),
-   foco na mesa que pede ação; se nenhuma pedir, na mesa sob o mouse.
-   Sem qualquer assistência durante a mão.
-6. **Cortes automáticos**: detecção de reação/chat, corte vertical 9:16
-   respeitando a zona morta do Instagram, legenda automática, timelapse.
-7. **Executável e atualização**: `MuninnLive.exe` único (PyInstaller
-   onefile, sem instalar nada), gerado pelo GitHub Actions e publicado
-   no GitHub Releases, com atualização automática ao abrir. Assinatura
-   digital do executável fica para quando fizer sentido pagar por ela.
+1. **Esqueleto** (esta fase): Tauri, módulos, regras, testes, .exe.
+2. Interface completa do Space dentro do Tauri.
+3. Câmera/microfone/tela nativos no Windows.
+4. RTMP p/ Kick (FFmpeg, chave no cofre).
+5. Chat real da Kick + comandos + curadoria + "Muninn, clipa isso".
+6. Mesas/foco (2/4/6/8), sem assistência durante a mão.
+7. Cortes automáticos 9:16 + legenda + timelapse.
+8. Atualização automática via Releases.
 
-## Testes
+## Rodar local (desenvolvimento)
 
-```bash
-PYTHONPATH=src python -m unittest discover -s tests -v
-python -m compileall src tests
-```
+Requer Rust stable + Node. `npm install && npm run tauri dev`.
+Testes: `cargo test --manifest-path src-tauri/Cargo.toml`.
+Nenhuma credencial fica no código nem no repositório.
