@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+# build/ guarda a spec do PyInstaller (versionada); só o trabalho
+# temporário do PyInstaller fica fora do repositório.
+build/pyinstaller-work/
+
+# Segredos e configuracao local (nunca commitar)
+.env
+*.key
+config.local.json
+segredos/
+
+# Midia gerada (cortes, gravacoes, logs)
+cortes/
+gravacoes/
+logs/
+*.mp4
+*.mkv
+*.wav
+
+# Sistema/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
