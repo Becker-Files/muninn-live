@@ -23,3 +23,4 @@ keyring = { version = "3", default-features = false, features = ["windows-native
 # Download do motor (só o ffmpeg.exe, ~30 MB) sem terminal visível.
 ureq = { version = "2", default-features = false, features = ["tls"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+sha2 = "0.10"

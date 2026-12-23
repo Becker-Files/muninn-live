@@ -10,6 +10,7 @@
 //! Windows (fase nativa), nunca para o código nem para o repositório.
 
 pub mod alertas;
+pub mod atualizacao;
 pub mod chat_kick;
 pub mod comunidade;
 pub mod config;

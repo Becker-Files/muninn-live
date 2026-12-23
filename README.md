@@ -116,3 +116,32 @@ O núcleo compila e testa em qualquer sistema. O programa completo
 
 Requer Rust stable + Node: `npm install && npm run tauri dev`.
 Nenhuma credencial fica no código nem no repositório.
+
+## Atualização dentro do programa
+
+Ajustes → **Atualização do programa** → "Verificar atualização".
+Na abertura, o programa também confere sozinho e avisa discretamente
+se houver versão nova. Havendo, "Baixar e atualizar agora" baixa com
+progresso, confere o sha256 (se o manifesto trouxer), salva
+`MuninnLive-<versao>.exe` ao lado do atual, abre a versão nova e
+fecha a antiga — sem ir ao GitHub e sem janela de terminal.
+
+**Por que não direto do GitHub:** o repositório é privado. Sem login,
+ninguém baixa release/artefato dele, e embutir um token no .exe
+vazaria acesso ao repositório para quem pegasse o arquivo. Então a
+atualização lê um manifesto público HTTPS:
+
+- `https://muninntracker.live/muninn-live/update.json`
+  (trocável pela variável `MUNINN_UPDATE_URL`)
+- formato: `{"versao":"0.4.0","url_download":"https://…/MuninnLive.exe","notas":"…","sha256":"<hex do exe>"}`
+
+**O que falta para funcionar de ponta a ponta** (aprovação do dono):
+publicar, a cada build nova, o `.exe` e o `update.json` num endereço
+público (ex.: o domínio acima via Cloudflare, ou um repositório
+público só de releases). Enquanto não publicar, o botão avisa que
+ainda não há atualização publicada — não finge sucesso.
+
+Alternativa futura (Tauri updater com assinatura): exige gerar par de
+chaves, guardar a chave privada como segredo nas configurações do
+GitHub Actions e alterar `.github/workflows` para assinar/publicar.
+Nada disso foi feito; segredo nunca vai pelo chat.

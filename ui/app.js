@@ -1407,6 +1407,20 @@ const PAINEIS = {
 
   ajustes() {
     $("#painelConteudo").innerHTML = `
+      <div class="cartao"><h3>Atualização do programa</h3>
+        <p id="estadoAtualizacao" style="font-size:13px;color:var(--muted)">versão atual: conferindo…</p>
+        <p>
+          <button id="btnVerificarAtualizacao">Verificar atualização</button>
+          <button id="btnBaixarAtualizacao" class="primario" style="display:none">Baixar e atualizar agora</button>
+        </p>
+        <div id="progressoAtualizacao" style="display:none;margin:6px 0">
+          <div style="height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden">
+            <div id="progressoAtualizacaoBarra" style="height:100%;width:0%;background:var(--laranja);transition:width .3s"></div>
+          </div>
+          <p id="progressoAtualizacaoTexto" style="font-size:13px;color:var(--muted);margin:4px 0 0"></p>
+        </div>
+        <p style="color:var(--muted);font-size:13px">Sem ir ao GitHub: o programa confere, baixa a versão nova, abre ela e fecha esta.</p>
+      </div>
       <div class="cartao"><h3>Geral</h3>
         <label>Canal da Kick <input type="text" id="canalKick" value="${esc(S.config.canal_kick)}" placeholder="seu canal"></label>
         <label>@ do Instagram <input type="text" id="instagram" value="${esc(S.config.instagram)}"></label>
@@ -1572,6 +1586,47 @@ const PAINEIS = {
       S.config.perfis_overlay.splice(Number(b.dataset.apagarPerfil), 1);
       salvar(); PAINEIS.ajustes();
     }));
+    const mostrarAtualizacao = (est, erro) => {
+      const el = $("#estadoAtualizacao"); if (!el) return;
+      const btnBaixar = $("#btnBaixarAtualizacao");
+      if (erro) { el.textContent = erro; if (btnBaixar) btnBaixar.style.display = "none"; return; }
+      if (!est) { el.textContent = "atualização só no programa desktop"; return; }
+      el.textContent = est.tem_atualizacao
+        ? `Versão nova disponível: ${est.versao_nova} (você está na ${est.versao_atual})${est.notas ? ` — ${est.notas}` : ""}`
+        : `Você está na versão ${est.versao_atual}${est.versao_nova ? " — é a mais nova" : ""}.`;
+      if (btnBaixar) btnBaixar.style.display = est.tem_atualizacao ? "" : "none";
+    };
+    if (inv) inv("estado_atualizacao").then((est) => mostrarAtualizacao(est)).catch(() => mostrarAtualizacao(null));
+    else mostrarAtualizacao(null);
+    $("#btnVerificarAtualizacao").addEventListener("click", async (e) => {
+      if (!inv) return mostrarAtualizacao(null);
+      e.target.disabled = true; e.target.textContent = "Verificando…";
+      try { mostrarAtualizacao(await inv("verificar_atualizacao")); }
+      catch (erro) { mostrarAtualizacao(null, String(erro)); }
+      e.target.disabled = false; e.target.textContent = "Verificar atualização";
+    });
+    $("#btnBaixarAtualizacao").addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      const caixa = $("#progressoAtualizacao"); if (caixa) caixa.style.display = "block";
+      const promessa = inv("baixar_atualizacao");
+      const timer = setInterval(async () => {
+        try {
+          const est = await inv("estado_atualizacao");
+          const pct = est.total > 0 ? Math.min(100, Math.floor(est.baixados * 100 / est.total)) : 0;
+          const barra = $("#progressoAtualizacaoBarra"); if (barra) barra.style.width = `${pct}%`;
+          const txt = $("#progressoAtualizacaoTexto");
+          if (txt) txt.textContent = `Baixando a versão nova: ${mb(est.baixados)} de ${mb(est.total)} MB (${pct}%) — quando terminar, ela abre sozinha e esta fecha.`;
+          e.target.textContent = `Baixando… ${pct}%`;
+        } catch { /* painel fechou */ }
+      }, 500);
+      try { await promessa; mensagemSistema("Atualização baixada — abrindo a versão nova."); }
+      catch (erro) {
+        mensagemSistema(`Não atualizou: ${erro}`);
+        mostrarAtualizacao(null, `Não atualizou: ${erro} — pode tentar de novo.`);
+        e.target.disabled = false; e.target.textContent = "Tentar atualizar de novo";
+      }
+      clearInterval(timer);
+    });
     if (inv) {
       Promise.all([inv("estado"), inv("estado_nativo")])
         .then(([e, n]) => { $("#estadoNativo").textContent = `${e} · ${n.join(" · ")}`; })
@@ -1590,3 +1645,6 @@ atualizarBotaoLive();
 renderCena();
 mensagemSistema("Muninn Live pronto. Toque em Início para verificar e começar.");
 if (inv) inv("estado").then((e) => mensagemSistema(e)).catch(() => {});
+if (inv) inv("verificar_atualizacao").then((est) => {
+  if (est && est.tem_atualizacao) mensagemSistema(`Tem versão nova do Muninn Live (${est.versao_nova}) — atualiza em Ajustes → Atualização, sem ir ao GitHub.`);
+}).catch(() => {});

@@ -95,6 +95,25 @@ async fn baixar_motor_transmissao() -> Result<transmissao::EstadoTransmissao, St
 }
 
 #[tauri::command]
+async fn verificar_atualizacao() -> Result<atualizacao::EstadoAtualizacao, String> {
+    tauri::async_runtime::spawn_blocking(atualizacao::verificar)
+        .await
+        .map_err(|e| format!("verificação de atualização interrompida: {e}"))?
+}
+
+#[tauri::command]
+fn estado_atualizacao() -> atualizacao::EstadoAtualizacao {
+    atualizacao::estado_atualizacao()
+}
+
+#[tauri::command]
+async fn baixar_atualizacao() -> Result<atualizacao::EstadoAtualizacao, String> {
+    tauri::async_runtime::spawn_blocking(atualizacao::baixar_e_aplicar)
+        .await
+        .map_err(|e| format!("download da atualização interrompido: {e}"))?
+}
+
+#[tauri::command]
 fn iniciar_transmissao(
     largura: u32,
     altura: u32,
@@ -129,6 +148,9 @@ pub fn run() {
             salvar_chave_kick,
             apagar_chave_kick,
             baixar_motor_transmissao,
+            verificar_atualizacao,
+            estado_atualizacao,
+            baixar_atualizacao,
             iniciar_transmissao,
             enviar_pedaco_transmissao,
             parar_transmissao
