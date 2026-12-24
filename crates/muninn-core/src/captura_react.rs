@@ -67,10 +67,15 @@ pub fn args_ffmpeg_captura(r: &Retangulo, fps: u32) -> Vec<String> {
         "-i".into(),
         "desktop".into(),
         "-an".into(),
+        // Reduz na captura: região cheia (~1400px) a 15fps em JPEG
+        // q5 saturava CPU (gdigrab+MJPEG+base64+decode). Na
+        // composição 720p o conteúdo tem ~900px; 854 basta.
+        "-vf".into(),
+        "scale='min(854,iw)':-2".into(),
         "-c:v".into(),
         "mjpeg".into(),
         "-q:v".into(),
-        "5".into(),
+        "8".into(),
         "-f".into(),
         "image2pipe".into(),
         "pipe:1".into(),

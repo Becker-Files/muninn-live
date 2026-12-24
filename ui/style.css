@@ -279,7 +279,6 @@ body[data-fonte="mono"] .titulo-overlay { font-family: "JetBrains Mono", monospa
   line-height: 1.15; padding-top: .1em; overflow-wrap: break-word; }
 .pausa-volto { font-size: calc(clamp(30px, 4.4vw, 72px) * var(--titulo-escala)); line-height: 1.12; padding-top: .1em; }
 /* botão de trocar vídeo não entra na captura do React durante a live */
-body.transmitindo .btn-trocar-video{display:none}
 .botoes-captura{position:absolute;top:10px;right:10px;z-index:15;display:flex;gap:6px}
 .botoes-captura button{background:rgba(20,16,13,.85);color:var(--laranja);font-size:12px;padding:5px 10px}
 .cartao-resposta-muninn{display:flex;gap:10px;align-items:flex-start;background:rgba(20,16,13,.92);border:2px solid var(--laranja);border-radius:14px;padding:10px;margin-top:8px}

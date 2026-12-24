@@ -368,7 +368,12 @@ pub fn estado_transmissao() -> EstadoTransmissao {
         match guarda.as_mut() {
             Some(p) => match p.filho.try_wait() {
                 Ok(Some(status)) => {
-                    registrar_erro(format!("a transmissão caiu (motor saiu com {status})"));
+                    // Não sobrescreve o erro útil do stderr do
+                    // motor com o exit code genérico.
+                    let atual = ULTIMO_ERRO.lock().map(|e| e.clone()).unwrap_or_default();
+                    if atual.is_empty() {
+                        registrar_erro(format!("a transmissão caiu (motor saiu com {status})"));
+                    }
                     *guarda = None;
                     false
                 }

@@ -102,12 +102,14 @@ mod nativo {
                         acumulado.push((v.clamp(-1.0, 1.0) * i16::MAX as f32) as i16);
                     }
                     if acumulado.len() >= 48_000 / 25 * 2 {
-                        // Vários processos capturados: pedaço mudo só
-                        // vai 1 em cada 5, pra não afogar a interface;
-                        // com voz, vai todos (medidor reage na hora).
+                        // 16 processos: silêncio quase nunca vai
+                        // (1 em 50 = batimento), senão são ~80
+                        // eventos/s de base64+áudio na interface
+                        // saturando CPU e zoando o áudio. Com voz,
+                        // vai todos (medidor reage na hora).
                         let pico = acumulado.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
                         silenciosos = if pico < 33 { silenciosos + 1 } else { 0 };
-                        if VOZ_ATIVA.load(Ordering::SeqCst) && (silenciosos == 0 || silenciosos % 5 == 0) {
+                        if VOZ_ATIVA.load(Ordering::SeqCst) && (silenciosos == 0 || silenciosos % 50 == 0) {
                             let bytes: Vec<u8> =
                                 acumulado.iter().flat_map(|v| v.to_le_bytes()).collect();
                             let _ = app.emit(

@@ -1039,7 +1039,16 @@ async function verificarEComecar() {
 }
 
 async function entrarAoVivo(modoTeste = false) {
-  if (estado.aoVivo) return;
+  if (estado.aoVivo) {
+    // Sessão ativa mas transmissão caiu: Início religa, sem
+    // precisar encerrar e começar do zero.
+    if (!modoTeste && !estado.transmitindo) {
+      const r = await iniciarTransmissao();
+      atualizarBotaoLive();
+      mensagemSistema(r.ok ? "Transmitindo para a Kick, sem OBS." : `Não transmitiu (${r.motivo}). Você está em modo teste, fora do ar.`);
+    }
+    return;
+  }
   estado.aoVivo = true;
   estado.inicioLive = Date.now();
   estado.entradas = 0; estado.saidas = 0; estado.pico = 0; estado.pessoasNestaLive = new Set();
@@ -1891,8 +1900,7 @@ async function iniciarTransmissao() {
     if (!ev.data || !ev.data.size) return;
     estado.pedacosPendentes += 1;
     if (estado.pedacosPendentes > 12) {
-      mensagemSistema("Transmissão parada: o notebook não acompanhou o vídeo. O programa continua respondendo — tente qualidade menor nos Ajustes.");
-      pararTransmissao().then(atualizarBotaoLive);
+      reconectarTransmissao("o notebook não acompanhou o vídeo");
       return;
     }
     estado.filaEnvio = estado.filaEnvio.then(async () => {
@@ -1901,9 +1909,7 @@ async function iniciarTransmissao() {
       await inv("enviar_pedaco_transmissao", { dadosBase64: base64 });
     }).catch(async (e) => {
       estado.transmissaoErro = String(e);
-      mensagemSistema(`Transmissão caiu: ${estado.transmissaoErro}. A live continua em modo teste, fora do ar.`);
-      await pararTransmissao();
-      atualizarBotaoLive();
+      await reconectarTransmissao(estado.transmissaoErro);
     });
   };
   gravador.start(500);
@@ -1915,15 +1921,31 @@ async function iniciarTransmissao() {
     const est = await consultarTransmissao();
     if (est && !est.transmitindo) {
       clearInterval(estado.timerVigiaTransmissao);
-      mensagemSistema(`Transmissão caiu: ${est.ultimo_erro || "motor encerrou sem dizer o motivo"}. Você está fora do ar (modo teste).`);
-      await pararTransmissao();
-      atualizarBotaoLive();
+      await reconectarTransmissao(est.ultimo_erro || "motor encerrou sem dizer o motivo");
     }
   }, 3000);
   sincronizarCapturaReact();
   sincronizarVozMuninn();
   atualizarGanhosLive();
   return { ok: true };
+}
+/* Queda do motor/rede não derruba a live: tenta religar sozinho
+   com espera crescente (5s, 15s, 30s), até 5 vezes. Só desiste
+   avisando — antes caía pra modo teste e ficava fora do ar. */
+async function reconectarTransmissao(motivo) {
+  await pararTransmissao();
+  atualizarBotaoLive();
+  if (!estado.aoVivo) return;
+  for (const espera of [5000, 15000, 30000, 30000, 30000]) {
+    mensagemSistema(`Transmissão caiu (${motivo}). Tentando religar sozinho em ${espera / 1000}s…`);
+    await new Promise((r) => setTimeout(r, espera));
+    if (!estado.aoVivo || estado.transmitindo) return;
+    const r = await iniciarTransmissao();
+    atualizarBotaoLive();
+    if (r.ok) { mensagemSistema("Transmitindo para a Kick, sem OBS."); return; }
+    motivo = r.motivo;
+  }
+  mensagemSistema(`Transmissão caiu (${motivo}) e não religou. Você está fora do ar (modo teste) — toque em Início pra tentar de novo.`);
 }
 function ligarTimerDesenhoLive() {
   clearInterval(estado.timerDesenhoLive);

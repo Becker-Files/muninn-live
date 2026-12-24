@@ -67,7 +67,7 @@ mod nativo {
         let ffmpeg = crate::transmissao::caminho_ffmpeg()
             .ok_or("motor de transmissão (FFmpeg) não encontrado — baixe pelo botão nos Ajustes")?;
         let mut filho = sem_janela(&mut Command::new(&ffmpeg))
-            .args(args_ffmpeg_captura(&ret, 15))
+            .args(args_ffmpeg_captura(&ret, 10))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -97,7 +97,7 @@ mod nativo {
                             buffer.extend_from_slice(&pedaco[..n]);
                             let quadros = extrair_quadros_jpeg(&mut buffer);
                             if let Some(quadro) = quadros.into_iter().last() {
-                                if ultimo_envio.elapsed() >= std::time::Duration::from_millis(66) {
+                                if ultimo_envio.elapsed() >= std::time::Duration::from_millis(100) {
                                     ultimo_envio = std::time::Instant::now();
                                     let _ = app.emit("react-quadro", codificar_base64(&quadro));
                                 }
