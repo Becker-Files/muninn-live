@@ -24,8 +24,7 @@ const PADRAO = {
     suspeitos_opcoes: [],
     overlay: {
       accent: "#ff6d00", accent2: "#ff1744", opacidade: 0.92, radius: 14,
-      fonte: "forte", espelhar: true, mostrar_cam: true, mostrar_chat: true,
-      mostrar_insta: true, titulo_escala: 1, nome_canal: "Muninn",
+      fonte: "forte", espelhar: true, mostrar_cam: true, mostrar_chat: true, titulo_escala: 1, nome_canal: "Muninn",
       subtitulo: "Chega mais, a live já vai começar",
     },
     perfis_overlay: [],
@@ -296,8 +295,7 @@ function atualizarAvatarFalando() {
 }
 function caixaWebcam() {
   // Webcam 25% da largura do palco (480x270 em 1080p), moldura e
-  // selos iguais aos da web: @ pequenininho embaixo dentro dela e
-  // etiqueta do canal com o estado do microfone ao lado.
+  // etiqueta do canal com o estado do microfone.
   const o = S.config.overlay;
   if (!o.mostrar_cam) return "";
   const mudo = micMudo();
@@ -308,9 +306,6 @@ function caixaWebcam() {
       <span class="etiqueta-canal"><span class="ponto-online"></span>${esc(o.nome_canal)}
         <span class="mic-selo${mudo ? " mudo" : ""}" title="Microfone ${mudo ? "mudo" : "aberto"}">${iconeMic(mudo)}<span>${mudo ? "mudo" : "mic aberto"}</span></span>
       </span>
-      <div class="webcam-linha-inferior">
-        ${o.mostrar_insta ? `<span class="insta-selo"><span class="ig">◎</span> @${esc(S.config.instagram)}</span>` : ""}
-      </div>
     </div>
     <div class="meta-compacta${S.config.meta_ligada ? "" : " oculto"}" style="width:100%">
       <span class="meta-texto">★ ${esc("Meta de seguidores no Instagram")} ${S.config.meta_atual}/${S.config.meta_objetivo}</span>
@@ -378,7 +373,6 @@ function renderCena() {
       <div class="camera-cheia">
         ${estado.streamCamera ? `<video data-stream="camera" autoplay muted playsinline${S.config.overlay.espelhar ? ' style="transform:scaleX(-1)"' : ""}></video>`
           : `<div class="sem-camera sem-camera-cheia"><button class="btn-ligar-camera" data-acao="camera">◉</button><span>LIGAR MINHA CÂMERA</span></div>`}
-        ${S.config.overlay.mostrar_insta ? `<div class="insta-selo insta-selo-palco"><span class="ig">◎</span> @${esc(S.config.instagram)}</div>` : ""}
         ${seloMic()}
         <div class="meta-compacta meta-canto${S.config.meta_ligada ? "" : " oculto"}">
           <span class="meta-texto">★ Meta de seguidores no Instagram ${S.config.meta_atual}/${S.config.meta_objetivo}</span>
@@ -1105,7 +1099,6 @@ function iniciarContagemFim() {
 function mostrarResumo(r) {
   estado.ultimoResumo = r;
   const retencao = r.entradas ? Math.round((r.entradas - r.saidas) * 100 / r.entradas) : 0;
-  const carta = RegrasMuninn.dadosCarta(r, S.pessoas, estado.contagemChatLive, S.cortes);
   $("#palco").innerHTML = `<div class="cena" style="align-items:center;justify-content:center">
     <div class="cartao" style="width:min(520px,92%)">
       <h3>Resumo da live</h3>
@@ -1118,82 +1111,9 @@ function mostrarResumo(r) {
         <tr><td>Alertas</td><td>${r.alertas}</td></tr>
       </table>
       <p style="color:var(--muted);font-size:13px">Sem a Kick conectada, mede participantes do chat do estúdio, não espectadores reais.</p>
-      <div class="carta-muninn" id="cartaMuninn">
-        <div class="carta-topo">${avatarMuninn("avatar-carta")}<div>
-          <strong>Carta da Muninn</strong>
-          <div style="color:var(--muted);font-size:13px">${esc(r.quando || "")} · live de ${fmtTempo(r.duracao)}</div>
-        </div></div>
-        ${carta.melhorMomento ? `<p><span class="carta-rotulo">Melhor momento</span><br>${esc(carta.melhorMomento)}</p>` : ""}
-        ${carta.mvp ? `<p><span class="carta-rotulo">MVP do chat</span><br>${esc(carta.mvp.nome)} · ${carta.mvp.mensagens} mensagens</p>` : ""}
-        <p>Obrigada a quem colou, comentou e ficou até o fim. Amanhã tem mais — segue o canal e o @${esc(S.config.instagram)} pra não perder. 🐦‍⬛</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button id="btnBaixarCarta" class="primario">Baixar carta (imagem)</button>
-          <button id="btnCompartilharCarta">Compartilhar</button>
-        </div>
-      </div>
       <button onclick="trocarCena('inicio')">Voltar ao Início</button>
     </div></div>`;
-  $("#btnBaixarCarta")?.addEventListener("click", () => baixarCarta(r, carta));
-  $("#btnCompartilharCarta")?.addEventListener("click", () => compartilharCarta(r, carta));
 }
-function desenharCarta(r, carta) {
-  const W = 1080, H = 1350;
-  const canvas = document.createElement("canvas");
-  canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext("2d");
-  const o = S.config.overlay;
-  const fundo = ctx.createRadialGradient(200, 0, 80, W / 2, H / 2, 1100);
-  fundo.addColorStop(0, o.accent + "88"); fundo.addColorStop(0.55, "#14100d"); fundo.addColorStop(1, o.accent2 + "77");
-  ctx.fillStyle = fundo; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = o.accent; ctx.lineWidth = 6;
-  rr(ctx, 36, 36, W - 72, H - 72, 36); ctx.stroke();
-  if (imgLogoLive.complete) {
-    ctx.save(); ctx.beginPath(); ctx.arc(W / 2, 230, 130, 0, 7); ctx.clip();
-    ctx.drawImage(imgLogoLive, W / 2 - 130, 100, 260, 260); ctx.restore();
-    ctx.strokeStyle = o.accent; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(W / 2, 230, 130, 0, 7); ctx.stroke();
-  }
-  ctx.textAlign = "center"; ctx.fillStyle = "#fff";
-  ctx.font = "800 84px system-ui"; ctx.fillText("Carta da Muninn", W / 2, 470);
-  ctx.font = "600 40px system-ui"; ctx.fillStyle = "rgba(255,255,255,0.8)";
-  ctx.fillText(`live de ${fmtTempo(r.duracao)} · ${r.quando || ""}`, W / 2, 535);
-  let y = 650;
-  const bloco = (rotulo, texto) => {
-    ctx.fillStyle = o.accent; ctx.font = "800 36px system-ui";
-    ctx.fillText(rotulo.toUpperCase(), W / 2, y); y += 58;
-    ctx.fillStyle = "#fff"; ctx.font = "700 46px system-ui";
-    ctx.fillText(textoCortado(ctx, texto, W - 180), W / 2, y); y += 105;
-  };
-  if (carta.melhorMomento) bloco("Melhor momento", carta.melhorMomento);
-  if (carta.mvp) bloco("MVP do chat", `${carta.mvp.nome} · ${carta.mvp.mensagens} mensagens`);
-  bloco("A live em números", `${r.entradas} entradas · pico de ${r.pico} no chat · ${r.mensagens} mensagens`);
-  ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.font = "600 42px system-ui";
-  ctx.fillText("Obrigada a quem colou e ficou até o fim.", W / 2, H - 210);
-  ctx.fillText(`Segue o canal e o @${S.config.instagram}`, W / 2, H - 145);
-  return canvas;
-}
-function baixarCarta(r, carta) {
-  desenharCarta(r, carta).toBlob((blob) => {
-    if (!blob) return;
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "carta-da-muninn.png";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  }, "image/png");
-}
-async function compartilharCarta(r, carta) {
-  const canvas = desenharCarta(r, carta);
-  const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
-  if (!blob) return;
-  const arquivo = new File([blob], "carta-da-muninn.png", { type: "image/png" });
-  if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-    try { await navigator.share({ files: [arquivo], title: "Carta da Muninn" }); return; }
-    catch { /* cancelou: cai pro download */ }
-  }
-  baixarCarta(r, carta);
-}
-
 /* ---------- transmissão nativa para a Kick (sem OBS) ----------
    A interface compõe SÓ o palco (com o overlay) num canvas, mistura o
    áudio do mixer e manda pedaços WebM para o motor Rust, que codifica
@@ -1443,18 +1363,7 @@ function desenharWebcamLive(ctx, x, y, w, u) {
   ctx.strokeStyle = o.accent; ctx.lineWidth = 3 * u;
   
   rr(ctx, x, y, w, h, o.radius * u); ctx.stroke();
-  // @ inteiro embaixo, à esquerda; etiqueta do canal/mic discreta no
-  // topo direito, sem tampar o rosto nem sobrepor o Instagram.
-  if (o.mostrar_insta) {
-    const rotulo = `◎ @${S.config.instagram}`;
-    ctx.font = `800 ${23 * u}px system-ui`;
-    const tw = ctx.measureText(rotulo).width + 24 * u;
-    const bx = x + 12 * u, by = y + h - 44 * u;
-    const grad = ctx.createLinearGradient(bx, by, bx + tw, by);
-    grad.addColorStop(0, "#833ab4"); grad.addColorStop(0.55, "#fd1d1d"); grad.addColorStop(1, "#fcb045");
-    ctx.fillStyle = grad; rr(ctx, bx, by, tw, 34 * u, 17 * u); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(rotulo, bx + 12 * u, by + 25 * u);
-  }
+  // Etiqueta do canal/mic discreta no topo direito, sem tampar o rosto.
   const mudo = micMudo();
   const etiqueta = `${mudo ? "🔇" : "🎤"} ${o.nome_canal} · ${mudo ? "mudo" : "mic aberto"}`;
   ctx.font = `700 ${20 * u}px system-ui`;
@@ -1549,16 +1458,7 @@ function desenharPalcoLive(ctx, W, H) {
     ctx.fillStyle = "#fff"; ctx.font = `800 ${26 * u}px system-ui`; ctx.textAlign = "center";
     ctx.fillText(estado.transmitindo ? "AO VIVO" : "TESTE", 225 * u, 88 * u);
     if (o.mostrar_chat) desenharChatLive(ctx, W * 0.71, H * 0.16, W * 0.27, H * 0.68, u);
-    desenharMetaLive(ctx, 38 * u, H - 170 * u, W * 0.24, u);
-    if (o.mostrar_insta) {
-      ctx.font = `800 ${26 * u}px system-ui`;
-      const rotulo = `◎ @${S.config.instagram}`;
-      const tw = ctx.measureText(rotulo).width + 30 * u;
-      const grad = ctx.createLinearGradient(38 * u, 0, 38 * u + tw, 0);
-      grad.addColorStop(0, "#833ab4"); grad.addColorStop(0.55, "#fd1d1d"); grad.addColorStop(1, "#fcb045");
-      ctx.fillStyle = grad; rr(ctx, 38 * u, H - 86 * u, tw, 44 * u, 22 * u); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(rotulo, 53 * u, H - 56 * u);
-    }
+    desenharMetaLive(ctx, 38 * u, H - 86 * u, W * 0.24, u);
   } else if (c === "pausa") {
     ctx.fillStyle = "#fff"; ctx.textAlign = "left";
     ctx.font = `800 ${100 * u * o.titulo_escala}px system-ui`;
@@ -2422,7 +2322,6 @@ const PAINEIS = {
         <label>Texto do Início/Pausa <input type="text" id="ovSubtitulo" value="${esc(S.config.overlay.subtitulo)}"></label>
         <label><input type="checkbox" id="ovCam" ${S.config.overlay.mostrar_cam ? "checked" : ""}> Webcam nas cenas</label>
         <label><input type="checkbox" id="ovChat" ${S.config.overlay.mostrar_chat ? "checked" : ""}> Chat no palco</label>
-        <label><input type="checkbox" id="ovInsta" ${S.config.overlay.mostrar_insta ? "checked" : ""}> Instagram pequenininho na webcam</label>
         <label><input type="checkbox" id="ovEspelhar" ${S.config.overlay.espelhar ? "checked" : ""}> Espelhar câmera</label>
         <label>Tamanho dos títulos <input type="range" id="ovTitulo" min="70" max="180" value="${Math.round(S.config.overlay.titulo_escala * 100)}"></label>
         <label>Cantos arredondados <input type="range" id="ovRadius" min="0" max="32" value="${S.config.overlay.radius}"></label>
@@ -2447,7 +2346,6 @@ const PAINEIS = {
     ligarCampoCanalKick($("#canalKick"));
     $("#instagram").addEventListener("change", (e) => {
       S.config.instagram = e.target.value.replace(/^@/, "").trim(); salvar();
-      document.querySelectorAll(".insta-selo").forEach((el) => { el.innerHTML = `<span class="ig">◎</span> @${esc(S.config.instagram)}`; });
     });
     $("#fraseInicio").addEventListener("change", (e) => { S.config.frase_inicio = e.target.value; salvar(); if (estado.cena === "inicio") { const f = $(".frase-grande"); if (f) f.textContent = e.target.value; } });
     $("#fraseFim").addEventListener("change", (e) => { S.config.frase_fim = e.target.value; salvar(); if (estado.cena === "fim") { const f = $(".frase-grande"); if (f) f.textContent = e.target.value; } });
@@ -2529,8 +2427,7 @@ const PAINEIS = {
     $("#ovNomeCanal").addEventListener("change", (e) => { S.config.overlay.nome_canal = e.target.value; salvar(); renderCena(); });
     $("#ovSubtitulo").addEventListener("change", (e) => { S.config.overlay.subtitulo = e.target.value; salvar(); if (estado.cena === "inicio" || estado.cena === "pausa") renderCena(); });
     const ovToggle = (id, chave) => $(`#${id}`).addEventListener("change", (e) => { S.config.overlay[chave] = e.target.checked; salvar(); renderCena(); });
-    ovToggle("ovCam", "mostrar_cam"); ovToggle("ovChat", "mostrar_chat");
-    ovToggle("ovInsta", "mostrar_insta"); ovToggle("ovEspelhar", "espelhar");
+    ovToggle("ovCam", "mostrar_cam"); ovToggle("ovChat", "mostrar_chat"); ovToggle("ovEspelhar", "espelhar");
     $("#ovTitulo").addEventListener("input", (e) => { S.config.overlay.titulo_escala = Number(e.target.value) / 100; salvar(); aplicarOverlay(); });
     $("#ovRadius").addEventListener("input", (e) => { S.config.overlay.radius = Number(e.target.value); salvar(); aplicarOverlay(); });
     $("#ovOpacidade").addEventListener("input", (e) => { S.config.overlay.opacidade = Number(e.target.value) / 100; salvar(); aplicarOverlay(); });

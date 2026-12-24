@@ -32,8 +32,7 @@ agora dentro do programa — não é mais esqueleto vazio.
 - **Overlay igual ao da versão web:** tema Fogo salvo
   (#ff6d00/#ff1744), faixa de topo com avatar da Muninn + AO VIVO +
   título da cena, molduras nas cores do tema, webcam 480×270 com
-  @ do Instagram pequenininho embaixo dentro dela e etiqueta do
-  canal, meta compacta, chat no palco, Muninn gigante no
+  etiqueta do canal, meta compacta, chat no palco, Muninn gigante no
   Início/Fim. Ajustes do overlay (temas, cores, textos, camadas,
   perfis) escondidos em Ajustes — sem aba Overlay na dock.
 - **Nome do jogo** editável no título da cena Jogo: aparece no
@@ -65,8 +64,7 @@ agora dentro do programa — não é mais esqueleto vazio.
   nome 1x por live, respostas automáticas a perguntas repetidas
   (editáveis no painel Chat), corvo voando nos alertas, saúde do PC
   privada no topo (CPU/memória reais, alívio automático em degraus
-  sem travar), Carta da Muninn no resumo pós-live (baixar/
-  compartilhar imagem), Suspeitos do chat no React (votação por
+  sem travar), Suspeitos do chat no React (votação por
   nome/número, placar no palco e na transmissão) e termômetro do
   chat privado com aviso de hora boa de pedir follow.
 - **Cortes:** gravação vertical 1080×1920 no quadro, marcador na

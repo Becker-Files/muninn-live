@@ -204,23 +204,10 @@ const RegrasMuninn = (() => {
     return o.agora - (o.ultimoAviso || 0) >= 600000; // 10 min entre avisos
   }
 
-  /* --- 9) Carta da Muninn (fim da live, dados reais) --- */
-  function dadosCarta(resumo, pessoas, contagemChat, cortes) {
-    let mvp = null;
-    Object.entries(contagemChat || {}).forEach(([nome, msgs]) => {
-      if (!mvp || msgs > mvp.mensagens) mvp = { nome, mensagens: msgs };
-    });
-    if (mvp && mvp.mensagens < 2) mvp = null; // sem inventar MVP
-    const ultimoCorte = (cortes || []).length ? cortes[cortes.length - 1] : null;
-    const melhorMomento = ultimoCorte
-      ? `${ultimoCorte.titulo} (${ultimoCorte.origem || "corte marcado"})`
-      : (resumo && resumo.pico >= 3 ? `Pico de ${resumo.pico} pessoas no chat ao mesmo tempo` : null);
-    return { mvp, melhorMomento };
-  }
 
   return {
     normalizar, silencioDevePuxarAssunto, passoDucking,
-    votoSuspeito, placarSuspeitos, nivelTermometroChat, podeAvisarPedirFollow, dadosCarta,
+    votoSuspeito, placarSuspeitos, nivelTermometroChat, podeAvisarPedirFollow,
     textoBoasVindas, podeDarBoasVindas,
     ehSpamOuInsulto, categoriaPergunta, respostaFrequente, podeResponderAutomatico,
     CORVO_DURACAO_MS, progressoCorvo,

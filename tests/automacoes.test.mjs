@@ -117,13 +117,5 @@ assert.equal(R.podeAvisarPedirFollow({ aoVivo: true, nivel: 2, cena: "react", ag
 assert.equal(R.podeAvisarPedirFollow({ aoVivo: true, nivel: 1, cena: "react", agora, ultimoAviso: 0 }), false);
 assert.equal(R.podeAvisarPedirFollow({ aoVivo: true, nivel: 3, cena: "pausa", agora, ultimoAviso: 0 }), false);
 
-// 9) Carta da Muninn: dados reais, sem inventar MVP/momento
-const carta = R.dadosCarta({ pico: 5 }, {}, { ana: 12, bia: 3 },
-  [{ titulo: "corte-21:00", origem: "marcador manual (tecla C)" }]);
-assert.equal(carta.mvp.nome, "ana");
-assert.match(carta.melhorMomento, /corte-21:00/);
-const cartaVazia = R.dadosCarta({ pico: 1 }, {}, { ana: 1 }, []);
-assert.equal(cartaVazia.mvp, null);
-assert.equal(cartaVazia.melhorMomento, null);
 
-console.log("automacoes: ok (9 ideias)");
+console.log("automacoes: ok");
