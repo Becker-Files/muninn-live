@@ -1881,6 +1881,20 @@ setInterval(sincronizarVozMuninn, 5000);
 /* Chat real da Kick: conecta ao abrir se o canal já estiver salvo
    e reconecta ao trocar o nome do canal. Leitura sem login;
    responder dentro da Kick exige login oficial (ainda não). */
+let timerCanalKick = null;
+function ligarCampoCanalKick(el) {
+  if (!el) return;
+  // Salva e conecta ao digitar (não só ao sair do campo): campo
+  // vazio era o motivo do chat nunca conectar no teste ao vivo.
+  const aplicar = () => {
+    const valor = el.value.trim();
+    if (valor === (S.config.canal_kick || "")) return;
+    S.config.canal_kick = valor; salvar(); conectarChatKick();
+  };
+  el.addEventListener("input", () => { clearTimeout(timerCanalKick); timerCanalKick = setTimeout(aplicar, 700); });
+  el.addEventListener("change", aplicar);
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); aplicar(); } });
+}
 async function conectarChatKick() {
   ligarOuvintesReact();
   const selo = $("#chatKickEstado");
@@ -2264,9 +2278,7 @@ const PAINEIS = {
         <textarea id="respostasPersonalizadas" rows="4" style="width:100%" placeholder="spin = Hoje tem Spin &amp; Go!">${esc((S.config.respostas_personalizadas || []).map((r) => `${r.chave} = ${r.resposta}`).join("\n"))}</textarea></label>
       <button id="btnSimular">Simular mensagem no chat</button>
     </div>`;
-    $("#canalKickChat").addEventListener("change", (e) => {
-      S.config.canal_kick = e.target.value.trim(); salvar(); conectarChatKick();
-    });
+    ligarCampoCanalKick($("#canalKickChat"));
     $("#cmdLigados").addEventListener("change", (e) => { S.config.comandos_ligados = e.target.checked; salvar(); });
     $("#horarioLives").addEventListener("change", (e) => { S.config.horario_lives = e.target.value; salvar(); });
     $("#silencioLigado").addEventListener("change", (e) => {
@@ -2432,9 +2444,7 @@ const PAINEIS = {
     });
     aplicarNivelSaude(null);
     const ligar = (id, chave) => $(`#${id}`).addEventListener("change", (e) => { S.config[chave] = e.target.value; salvar(); });
-    $("#canalKick").addEventListener("change", (e) => {
-      S.config.canal_kick = e.target.value.trim(); salvar(); conectarChatKick();
-    });
+    ligarCampoCanalKick($("#canalKick"));
     $("#instagram").addEventListener("change", (e) => {
       S.config.instagram = e.target.value.replace(/^@/, "").trim(); salvar();
       document.querySelectorAll(".insta-selo").forEach((el) => { el.innerHTML = `<span class="ig">◎</span> @${esc(S.config.instagram)}`; });
