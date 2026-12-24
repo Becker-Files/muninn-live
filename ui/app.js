@@ -1815,13 +1815,26 @@ async function conectarChatKick() {
     return;
   }
   if (selo) selo.textContent = "chat: conectando…";
-  try { await inv("conectar_chat_kick", { canal }); }
+  atualizarEspectadores(); try { await inv("conectar_chat_kick", { canal }); }
   catch (e) {
     estado.chatKick = { conectado: false, detalhe: String(e) };
     if (selo) selo.textContent = "chat: erro";
     mensagemSistema(`Chat da Kick: ${e}`);
   }
 }
+/* Contador de espectadores: privado, ao lado do AO VIVO, fora do
+   palco/transmissão. Poll leve de 30s; sem canal/live mostra —. */
+async function atualizarEspectadores() {
+  const el = $("#seloEspectadores"); if (!el) return;
+  const canal = (S.config.canal_kick || "").trim();
+  if (!inv || !canal) { el.textContent = "👁 —"; return; }
+  try {
+    const n = await inv("espectadores_kick", { canal });
+    el.textContent = n == null ? "👁 —" : `👁 ${n}`;
+    if (n != null && estado.aoVivo) estado.pico = Math.max(estado.pico, n);
+  } catch { el.textContent = "👁 —"; }
+}
+setInterval(atualizarEspectadores, 30000);
 async function sincronizarCapturaReact() {
   if (!inv) return;
   ligarOuvintesReact();

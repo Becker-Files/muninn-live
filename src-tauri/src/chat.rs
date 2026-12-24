@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use muninn_core::chat_real::{
     credenciais_reserva, espera_reconexao, interpretar_canal, interpretar_credenciais,
-    interpretar_quadro, normalizar_slug, quadro_assinar, url_websocket, AntiDuplicada,
+    interpretar_espectadores, interpretar_quadro, normalizar_slug, quadro_assinar, url_websocket, AntiDuplicada,
     EventoChat,
 };
 use serde::Serialize;
@@ -257,4 +257,23 @@ pub fn parar() {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clear();
+}
+
+/// Espectadores agora (poll leve da interface, só pra ele ver).
+/// Sem canal válido, sem live ou Kick fora -> None (mostra —).
+pub fn espectadores(canal: &str) -> Option<u64> {
+    let slug = normalizar_slug(canal)?;
+    let agente = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(5))
+        .timeout_read(Duration::from_secs(8))
+        .build();
+    let texto = agente
+        .get(&format!("https://kick.com/api/v2/channels/{slug}"))
+        .set("User-Agent", "MuninnLive")
+        .set("Accept", "application/json")
+        .call()
+        .ok()?
+        .into_string()
+        .ok()?;
+    interpretar_espectadores(&texto)
 }

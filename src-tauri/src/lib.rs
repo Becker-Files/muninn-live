@@ -182,6 +182,14 @@ fn conectar_chat_kick(app: tauri::AppHandle, canal: String) -> Result<String, St
 }
 
 #[tauri::command]
+async fn espectadores_kick(canal: String) -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(move || chat::espectadores(&canal))
+        .await
+        .ok()
+        .flatten()
+}
+
+#[tauri::command]
 fn parar_chat_kick() {
     chat::parar();
 }
@@ -224,6 +232,7 @@ pub fn run() {
             parar_voz_muninn,
             saude_pc,
             conectar_chat_kick,
+            espectadores_kick,
             parar_chat_kick
         ])
         .run(tauri::generate_context!())

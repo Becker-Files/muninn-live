@@ -77,6 +77,13 @@ pub fn interpretar_canal(json: &str) -> Option<CanalKick> {
     })
 }
 
+/// Espectadores agora: `livestream.viewer_count` do canal.
+/// Sem live (livestream nulo) ou sem campo -> None (mostra —).
+pub fn interpretar_espectadores(json: &str) -> Option<u64> {
+    let v: Value = serde_json::from_str(json).ok()?;
+    v.get("livestream")?.get("viewer_count")?.as_u64()
+}
+
 /// Credenciais públicas do websocket, pedidas à Kick por canal
 /// (`POST web.kick.com/api/v1/realtime/channels/{id}/chat/connection`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -341,6 +348,13 @@ pub fn espera_reconexao(tentativa: u32) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn espectadores_da_live_ou_nada() {
+        assert_eq!(interpretar_espectadores(r#"{"livestream":{"viewer_count":7}}"#), Some(7));
+        assert_eq!(interpretar_espectadores(r#"{"livestream":null}"#), None);
+        assert_eq!(interpretar_espectadores(r#"{}"#), None);
+    }
 
     #[test]
     fn slug_aceita_nome_link_e_popout() {
