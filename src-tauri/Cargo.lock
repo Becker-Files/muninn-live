@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "muninn-core"
-version = "0.3.8"
+version = "0.3.9"
 dependencies = [
  "serde",
  "serde_json",
@@ -1924,7 +1924,7 @@ dependencies = [
 
 [[package]]
 name = "muninn-live"
-version = "0.3.8"
+version = "0.3.9"
 dependencies = [
  "cpal",
  "flate2",
